@@ -17,7 +17,8 @@
 
 ## 作り直し
 - 画像: `node tools/gen-images.js` のあと `python3 tools/shrink.py`(256色にへらして軽くする。ロゴはそのまま)
-- アイコン・紹介画像: `node tools/gen-brand.js`(アイコンはそのあと ffmpeg の palettegen/paletteuse で256色にして、`-vf format=rgb24` で透過なし・100KB以下にする)
+- 紹介画像: `node tools/gen-brand.js`
+- アイコン: `python3 tools/gen-icon.py`(そのあと ffmpeg の palettegen/paletteuse で256色にして、`-vf format=rgb24` で透過なし・100KB以下にする)
 - 音: `python3 tools/gen-audio.py`(効果音は se_ をつける)
 - 素材を足したら `npx akashic scan asset`
 - 投稿用 zip: `npx akashic export zip -o ../dist/mochitsuki-pettan.zip --nicolive -f`

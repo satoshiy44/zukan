@@ -84,7 +84,7 @@ const data = (p) => "data:image/png;base64," + fs.readFileSync(path.join(ROOT, p
 		return { icon, promo: c.toDataURL("image/png") };
 	}, imgs);
 	await b.close();
-	fs.writeFileSync(path.join(ROOT, "icon.png"), Buffer.from(res.icon.split(",")[1], "base64"));
+	// アイコンは tools/gen-icon.py で作る(ここでは書き出さない)
 	fs.writeFileSync(path.join(ROOT, "promo.png"), Buffer.from(res.promo.split(",")[1], "base64"));
-	console.log("wrote icon.png promo.png");
+	console.log("wrote promo.png");
 })();
