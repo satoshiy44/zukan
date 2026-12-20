@@ -20,5 +20,6 @@
 - 紹介画像: `node tools/gen-brand.js`
 - アイコン: `python3 tools/gen-icon.py`(そのあと ffmpeg の palettegen/paletteuse で256色にして、`-vf format=rgb24` で透過なし・100KB以下にする)
 - 音: `python3 tools/gen-audio.py`(効果音は se_ をつける)
+- BGM: `python3 tools/gen-bgm.py`(曲を1曲ずつ1本の audio/bgm0〜9 にまぜる。曲・テンポ・時間を変えたら作り直す。制限時間70秒以外のときは、いままでどおり1音ずつ鳴らす)
 - 素材を足したら `npx akashic scan asset`
 - 投稿用 zip: `npx akashic export zip -o ../dist/mochitsuki-pettan.zip --nicolive -f`

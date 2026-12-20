@@ -894,6 +894,126 @@
 			"path": "image/usagi_sad.png",
 			"width": 300,
 			"height": 404
+		},
+		"bgm0": {
+			"type": "audio",
+			"path": "audio/bgm0",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm1": {
+			"type": "audio",
+			"path": "audio/bgm1",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm2": {
+			"type": "audio",
+			"path": "audio/bgm2",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm3": {
+			"type": "audio",
+			"path": "audio/bgm3",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm4": {
+			"type": "audio",
+			"path": "audio/bgm4",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm5": {
+			"type": "audio",
+			"path": "audio/bgm5",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm6": {
+			"type": "audio",
+			"path": "audio/bgm6",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm7": {
+			"type": "audio",
+			"path": "audio/bgm7",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm8": {
+			"type": "audio",
+			"path": "audio/bgm8",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"bgm9": {
+			"type": "audio",
+			"path": "audio/bgm9",
+			"systemId": "music",
+			"duration": 63500,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
 		}
 	},
 	"environment": {

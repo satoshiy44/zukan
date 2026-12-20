@@ -30,6 +30,7 @@ const LANE_Y = 150;
 const MOCHI_X = 640;
 const MOCHI_Y = 540; // もちの下のはし
 const STAGE_S = 0.85; // 舞台の大きさ
+const BGM_TIME = 70; // BGM(audio/bgm*)を作ったときの制限時間
 
 // 区間ごとのテンポと、出てくる並び(8分音符8つで1小節。T=つく h=たぬきの手 .=休み)
 interface Section { t: number; bpm: number; pats: string[]; name: string; rush: boolean; }
@@ -167,7 +168,10 @@ export function main(param: GameMainParameterObject): void {
 		"don", "ka", "cue", "pettan", "perfect", "good", "miss", "ouch", "hai", "complete", "count", "go", "finish", "rush", "cheer"
 	];
 	for (let i = 0; i < 10; i++) audioIds.push("k" + i, "s" + i, "f" + i);
-	const scene = new g.Scene({ game: g.game, assetIds: imageIds.concat(audioIds.map((a) => "se_" + a)) });
+	// 曲を1本にまぜたBGM(tools/gen-bgm.py で作る)。1音ずつ鳴らすより、重い端末でもテンポがゆれない
+	const bgmIds: string[] = [];
+	for (let i = 0; i < SONGS.length; i++) bgmIds.push("bgm" + i);
+	const scene = new g.Scene({ game: g.game, assetIds: imageIds.concat(audioIds.map((a) => "se_" + a), bgmIds) });
 	let time = 70;
 	if (param.sessionParameter.totalTimeLimit) time = param.sessionParameter.totalTimeLimit;
 	// ランキングモードでは g.game.vars.gameState.score をスコアとして扱う
@@ -234,7 +238,10 @@ export function main(param: GameMainParameterObject): void {
 		}
 
 		// 曲と背景は、ゲームごとにランダム
-		const song = SONGS[Math.floor(rand() * SONGS.length)];
+		const songIdx = Math.floor(rand() * SONGS.length);
+		const song = SONGS[songIdx];
+		// BGM は制限時間70秒の譜面で作ってあるので、そのときだけ使う(ほかの時間なら1音ずつ鳴らす)
+		const useBgm = time === BGM_TIME;
 		const theme = THEMES[Math.floor(rand() * THEMES.length)];
 
 		// ======== 状態 ========
@@ -331,16 +338,26 @@ export function main(param: GameMainParameterObject): void {
 			const i = Math.floor(f), fr = f - i;
 			return { i, t: i < 3 ? Math.max(0, (fr - 0.85) / 0.15) : 0 };
 		};
+		const skySurf = g.game.resourceFactory.createSurface(W, 440);
+		let skyKey = "";
 		const drawSky = (r: g.Renderer): void => {
 			const td = todNow(), a = TIMES[td.i], b = TIMES[Math.min(3, td.i + 1)];
-			const N = 18;
-			for (let k = 0; k < N; k++) {
-				const v = k / (N - 1) * 2;
-				const ia = Math.min(1, Math.floor(v)), fv = v - ia;
-				const ca = mix3(hex(a.sky[ia]), hex(a.sky[ia + 1]), fv), cb = mix3(hex(b.sky[ia]), hex(b.sky[ia + 1]), fv);
-				const col = rgb(mix3(ca, cb, td.t));
-				r.fillRect(0, k * 440 / N, W, 440 / N + 1, col);
+			const tq = Math.round(td.t * 20) / 20;
+			const key = td.i + ":" + tq;
+			if (key !== skyKey) {
+				skyKey = key;
+				const sr = skySurf.renderer();
+				sr.begin();
+				const N = 18;
+				for (let k = 0; k < N; k++) {
+					const v = k / (N - 1) * 2;
+					const ia = Math.min(1, Math.floor(v)), fv = v - ia;
+					const ca = mix3(hex(a.sky[ia]), hex(a.sky[ia + 1]), fv), cb = mix3(hex(b.sky[ia]), hex(b.sky[ia + 1]), fv);
+					sr.fillRect(0, k * 440 / N, W, 440 / N + 1, rgb(mix3(ca, cb, tq)));
+				}
+				sr.end();
 			}
+			r.drawImage(skySurf, 0, 0, W, 440, 0, 0);
 			const p = Math.min(1, now / playSec);
 			// お日さま(朝にのぼって夕方にしずむ)
 			if (p < 0.8) {
@@ -430,7 +447,7 @@ export function main(param: GameMainParameterObject): void {
 		const crowdJump = (): number => glowT > 0 ? -Math.abs(Math.sin(glowT * 14)) * 34 * Math.min(1, glowT) : 0;
 		// ---- 横から見た画面(いつもの・アップ) ----
 		const drawSide = (r: g.Renderer): void => {
-			drawImg(r, "bg_" + theme.id, 0, 0);
+			r.drawImage(surf["bg_" + theme.id], 0, 70, W, H - 70, 0, 70);
 			drawImg(r, "crowd" + (Math.floor(crowdT) % 2), 0, 318 + crowdJump());
 			// 門松は観客の手前
 			drawImg(r, "kadomatsu", -20, 330);
@@ -476,6 +493,8 @@ export function main(param: GameMainParameterObject): void {
 		};
 		// ---- 上から見た画面(俯瞰) ----
 		const OV_X = 640, OV_Y = 450;
+		// 俯瞰の観客の絵で、描いてあるところ(上・下・左・右のふち)。まんなかは透明なので描かない
+		const OV_CROWD_RECTS = [[0, 200, W, 90], [0, 642, W, 78], [0, 290, 98, 352], [1182, 290, 98, 352]];
 		const drawOver = (r: g.Renderer): void => {
 			drawImg(r, "ov_" + theme.id, 0, 0);
 			drawGlow(r, OV_X, OV_Y, 1.1);
@@ -526,7 +545,11 @@ export function main(param: GameMainParameterObject): void {
 			}
 			// まわりの観客
 			const cs = 1 + (glowT > 0 ? Math.abs(Math.sin(glowT * 14)) * 0.02 : 0);
-			drawImg(r, "ov_crowd" + (Math.floor(crowdT) % 2), W / 2 * (1 - cs), H / 2 * (1 - cs), cs, cs);
+			r.save();
+			r.transform([cs, 0, 0, cs, W / 2 * (1 - cs), H / 2 * (1 - cs)]);
+			const oc = surf["ov_crowd" + (Math.floor(crowdT) % 2)];
+			OV_CROWD_RECTS.forEach((q) => r.drawImage(oc, q[0], q[1], q[2], q[3], q[0], q[1]));
+			r.restore();
 			// 完成したおもち
 			made.forEach((m, i) => {
 				if (i > 9) return;
@@ -541,7 +564,7 @@ export function main(param: GameMainParameterObject): void {
 			return [UP_ZOOM, 0, 0, UP_ZOOM, W / 2 - fx * UP_ZOOM, 450 - fy * UP_ZOOM];
 		};
 		view.draw = (r: g.Renderer): void => {
-			drawSky(r);
+			if (shot !== 2) drawSky(r);
 			r.save();
 			if (shake > 0) r.translate(Math.sin(shake * 70) * shake * 18, Math.cos(shake * 53) * shake * 10);
 			if (punch > 0) {
@@ -646,10 +669,14 @@ export function main(param: GameMainParameterObject): void {
 		const fontP = font("#ff8ad8", "#ffffff");
 		const fontC = font("#70e8ff", "#3a1e2a");
 		type Align = "left" | "center" | "right";
-		const label = (f: g.Font, size: number, x: number, y: number, text: string, align: Align = "left", parent?: g.E): g.Label => {
-			const l = new g.Label({ scene, font: f, fontSize: size, text, x, y, width: 1240, textAlign: align, widthAutoAdjust: false });
-			if (align === "center") l.x = x - 620;
-			if (align === "right") l.x = x - 1240;
+		// 幅は文字の長さぶんだけにする(広いと、毎フレーム透明なところまで描いて重くなる)。minChars はあとで長くなる文字用
+		const label = (
+			f: g.Font, size: number, x: number, y: number, text: string, align: Align = "left", parent?: g.E, minChars = 0
+		): g.Label => {
+			const w = Math.min(1240, Math.ceil(size * (1.12 * Math.max(minChars, text.length) + 0.6)));
+			const l = new g.Label({ scene, font: f, fontSize: size, text, x, y, width: w, textAlign: align, widthAutoAdjust: false });
+			if (align === "center") l.x = x - w / 2;
+			if (align === "right") l.x = x - w;
 			(parent || scene).append(l);
 			return l;
 		};
@@ -658,11 +685,11 @@ export function main(param: GameMainParameterObject): void {
 				l.text = t; l.invalidate();
 			}
 		};
-		const scoreLabel = label(fontW, 44, 20, 18, "0てん");
-		const timeLabel = label(fontW, 44, W - 24, 18, "", "right");
-		const comboLabel = label(fontY, 36, 20, 300, "");
-		const mochiLabel = label(fontY, 32, W - 24, 70, "", "right");
-		const todLabel = label(fontC, 30, W - 24, 108, "", "right");
+		const scoreLabel = label(fontW, 44, 20, 18, "0てん", "left", undefined, 9);
+		const timeLabel = label(fontW, 44, W - 24, 18, "", "right", undefined, 7);
+		const comboLabel = label(fontY, 36, 20, 300, "", "left", undefined, 12);
+		const mochiLabel = label(fontY, 32, W - 24, 70, "", "right", undefined, 8);
+		const todLabel = label(fontC, 30, W - 24, 108, "", "right", undefined, 6);
 		const pops: Pop[] = [];
 		const popText = (t: string, f: g.Font, size: number, x: number, y: number, life = 0.8): void => {
 			const l = label(f, size, x, y, t, "center");
@@ -683,7 +710,7 @@ export function main(param: GameMainParameterObject): void {
 		label(fontY, 30, W / 2, 346, "16回つくと おもち完成！ Sが多いほど豪華なおもちに", "center", intro);
 		label(fontP, 30, W / 2, 388, "黄色い帯は長押しで連打！ 最後は大もちラッシュ（点数2ばい）！", "center", intro);
 		label(fontW, 26, W / 2, 432, "ステージ：" + theme.name + "　　曲：" + song.name, "center", intro);
-		const countLabel = label(fontY, 80, 1190, 600, "", "center", intro);
+		const countLabel = label(fontY, 80, 1190, 600, "", "center", intro, 2);
 		// れんしゅう: 説明のあいだに、点数の入らない印を流す
 		const PR_Y = 640;
 		const practice: { t: number; k: string; done: boolean }[] = [
@@ -1002,7 +1029,7 @@ export function main(param: GameMainParameterObject): void {
 		const centered = (l: g.Label): g.Label => {
 			l.anchorX = 0.5;
 			l.anchorY = 0.5;
-			l.x += 620;
+			l.x += l.width / 2;
 			l.y += l.fontSize / 2;
 			return l;
 		};
@@ -1129,6 +1156,7 @@ export function main(param: GameMainParameterObject): void {
 				setText(countLabel, n <= 3 && n > 0 ? String(n) : "");
 				if (introLeft <= 0) {
 					phase = "play";
+					if (useBgm) scene.asset.getAudioById("bgm" + songIdx).play();
 					intro.destroy();
 					se("go", 0.6);
 					popText("ペッタン、スタート！", fontY, 80, W / 2, 300, 1.0);
@@ -1142,12 +1170,14 @@ export function main(param: GameMainParameterObject): void {
 				while (slotIdx < slots.length && slots[slotIdx].t <= now) {
 					const s = slots[slotIdx];
 					const dr = song.drum.charAt(s.idx % 8);
-					if (dr === "D" || dr === "d") music("don", dr === "D" ? 0.55 : 0.38);
-					else if (dr === "k") music("ka", 0.3);
 					if (s.beat) lastBeat = s.t;
-					const m = song.mel[s.idx % song.mel.length];
-					const ins = song.inst.charAt(Math.floor(s.idx / 8) % song.inst.length);
-					if (m >= 0) music(ins + m, (s.rush ? 0.42 : 0.32) * (ins === "f" ? 1.1 : 1));
+					if (!useBgm) {
+						if (dr === "D" || dr === "d") music("don", dr === "D" ? 0.55 : 0.38);
+						else if (dr === "k") music("ka", 0.3);
+						const m = song.mel[s.idx % song.mel.length];
+						const ins = song.inst.charAt(Math.floor(s.idx / 8) % song.inst.length);
+						if (m >= 0) music(ins + m, (s.rush ? 0.42 : 0.32) * (ins === "f" ? 1.1 : 1));
+					}
 					slotIdx++;
 				}
 				// 合図: おもちの印が輪にかさなる1拍前に「カッ」
@@ -1169,7 +1199,8 @@ export function main(param: GameMainParameterObject): void {
 					rollT -= dt;
 					rollTick -= dt;
 					if (rollTick <= 0) {
-						music("don", 0.45); rollTick = 0.06;
+						if (!useBgm) music("don", 0.45);
+						rollTick = 0.06;
 					}
 				}
 				// 連打パート
