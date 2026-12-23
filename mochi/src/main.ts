@@ -166,14 +166,20 @@ export function main(param: GameMainParameterObject): void {
 	].concat(MOCHI_TYPES, THEMES.map((t) => "bg_" + t.id), THEMES.map((t) => "ov_" + t.id));
 	const audioIds = [
 		"don", "ka", "cue", "pettan", "perfect", "good", "miss", "ouch", "hai", "complete", "count", "go", "finish", "rush", "cheer"
-	];
-	for (let i = 0; i < 10; i++) audioIds.push("k" + i, "s" + i, "f" + i);
-	// 曲を1本にまぜたBGM(tools/gen-bgm.py で作る)。1音ずつ鳴らすより、重い端末でもテンポがゆれない
-	const bgmIds: string[] = [];
-	for (let i = 0; i < SONGS.length; i++) bgmIds.push("bgm" + i);
-	const scene = new g.Scene({ game: g.game, assetIds: imageIds.concat(audioIds.map((a) => "se_" + a), bgmIds) });
+	].map((a) => "se_" + a);
 	let time = 70;
 	if (param.sessionParameter.totalTimeLimit) time = param.sessionParameter.totalTimeLimit;
+	// 曲はここで先に決めて、その曲のBGMだけを読みこむ(10曲ぜんぶ読むと、読みこみが長くて遊ぶ時間がへる)
+	const songIdx = Math.floor(param.random.generate() * SONGS.length);
+	// 曲を1本にまぜたBGM(tools/gen-bgm.py で作る)。1音ずつ鳴らすより、重い端末でもテンポがゆれない
+	// BGM は制限時間70秒の譜面で作ってあるので、そのときだけ使う(ほかの時間なら1音ずつ鳴らす)
+	const useBgm = time === BGM_TIME;
+	if (useBgm) {
+		audioIds.push("bgm" + songIdx);
+	} else {
+		for (let i = 0; i < 10; i++) audioIds.push("se_k" + i, "se_s" + i, "se_f" + i);
+	}
+	const scene = new g.Scene({ game: g.game, assetIds: imageIds.concat(audioIds) });
 	// ランキングモードでは g.game.vars.gameState.score をスコアとして扱う
 	g.game.vars.gameState = { score: 0 };
 
@@ -238,10 +244,7 @@ export function main(param: GameMainParameterObject): void {
 		}
 
 		// 曲と背景は、ゲームごとにランダム
-		const songIdx = Math.floor(rand() * SONGS.length);
 		const song = SONGS[songIdx];
-		// BGM は制限時間70秒の譜面で作ってあるので、そのときだけ使う(ほかの時間なら1音ずつ鳴らす)
-		const useBgm = time === BGM_TIME;
 		const theme = THEMES[Math.floor(rand() * THEMES.length)];
 
 		// ======== 状態 ========

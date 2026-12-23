@@ -82,7 +82,7 @@ for si, (name, inst, drum, mel) in enumerate(songs):
     buf = np.tanh(buf * 1.1) / np.tanh(1.1) if peak > 0.9 else buf  # 割れないように、やわらかくおさえる
     pcm = (np.clip(buf, -1, 1) * 0.9 * 32767).astype("<i2").tobytes()
     base = os.path.join(ROOT, "audio", "bgm" + str(si))
-    for ext, codec in ((".ogg", ["-c:a", "libvorbis", "-q:a", "2"]), (".aac", ["-c:a", "aac", "-b:a", "48k"])):
+    for ext, codec in ((".ogg", ["-c:a", "libvorbis", "-q:a", "0", "-ar", "22050"]), (".aac", ["-c:a", "aac", "-b:a", "32k", "-ar", "22050"])):
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-"] + codec +
                        [base + ext], input=pcm, check=True)
     print("bgm" + str(si), name, "peak %.2f" % peak, os.path.getsize(base + ".ogg"), os.path.getsize(base + ".aac"))
