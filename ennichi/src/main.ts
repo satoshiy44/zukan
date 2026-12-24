@@ -17,7 +17,7 @@ const STAGES: StageDef[] = [
 	{ id: "kingyo", name: "金魚すくい", weight: 15, how: ["タップでポイが横に止まる → もう一度タップで縦に止まってすくう！", "金魚がかたまっている所をねらえ！ 金色の金魚は300点"] },
 	{ id: "shateki", name: "射的", weight: 16, how: ["上下するゲージをタップで止めて弾の数を決めよう(15〜30発)", "動きまわる照準が景品にかさなった時にタップで発射！"] },
 	{ id: "saisen", name: "さいせんなげ", weight: 14, how: ["画面をなぞってパンダを動かそう。お金は自動で連写！", "ふわふわ動くさいせん箱に入った金額がスコア。ハトとカラスに注意"] },
-	{ id: "hane", name: "羽根つき", weight: 15, how: ["羽根が輪にかさなった時にタップで打ち返そう", "失敗すると顔にすみでらくがき！ 続くほど速くなる"] },
+	{ id: "hane", name: "羽根つき", weight: 15, how: ["羽根が輪にかさなった時にタップで打ち返そう", "とちゅうで速さが変わったり2こ来たりする！ 失敗すると顔にすみ"] },
 	{ id: "kuji", name: "おみくじ", weight: 12, how: ["ふき上がるおみくじをタップでつかもう(最後の3枚が有効)", "運勢で合計点に倍率がかかる！ 超大吉なら大逆転"] }
 ];
 
@@ -799,36 +799,61 @@ export function main(param: GameMainParameterObject): void {
 		// ================================================================
 		const P_HIT = [430, 360]; // パンダが打つところ
 		const E_HIT = [880, 330]; // ゾウが打つところ
-		let haneDir = -1; // -1: ゾウ→パンダ / 1: パンダ→ゾウ / 0: 落ちた
-		let haneT = 0;
-		let haneDur = 1.1;
-		let haneArc = 200;
+		// 羽根は2こまで同時にとぶ。dir: -1 ゾウ→パンダ / 1 パンダ→ゾウ / 0 落ちた
+		// prof は速さの変わりかた: 0 ふつう / 1 だんだん速く / 2 はじめ速くて最後ゆっくり / 3 とちゅうで止まってから急に来る
+		// 判定は時間で決まる(輪は時間どおりにちぢむ)ので、羽根の動きにまどわされずに輪を見ればうてる
+		interface Hane { dir: number; t: number; dur: number; arc: number; prof: number; dropX: number; dropY: number; }
+		const hanes: Hane[] = [];
 		let rally = 0;
 		let maxRally = 0;
 		let swing = 0;
 		let eleSwing = 0;
 		let haneWait = 0.6;
-		let dropX = 0;
-		let dropY = 0;
 		const inks: number[][] = []; // [種類, x, y]
 		const INK_POS = [[0, -40, -2], [0, 40, -2], [1, -76, 34], [1, 76, 34], [2, 0, 42]];
-		const newServe = (): void => {
-			haneDir = -1; haneT = 0;
-			haneDur = Math.max(0.52, 1.1 - rally * 0.035) * (rand() < 0.2 ? 1.35 : 1);
-			haneArc = rand() < 0.25 ? 80 : 170 + rand() * 90;
-			eleSwing = 1;
-			se("hane", 0.5);
+		const haneProg = (u: number, prof: number): number => {
+			if (u >= 1) return u;
+			if (prof === 1) return Math.pow(u, 2.2);
+			if (prof === 2) return 1 - Math.pow(1 - u, 2.2);
+			if (prof === 3) {
+				if (u < 0.3) return u / 0.3 * 0.45;
+				if (u < 0.72) return 0.45 + (u - 0.3) / 0.42 * 0.05;
+				return 0.5 + (u - 0.72) / 0.28 * 0.5;
+			}
+			return u;
 		};
-		const hanePos = (): number[] => {
-			const t = Math.min(1.25, haneT / haneDur);
-			const a = haneDir < 0 ? E_HIT : P_HIT, b = haneDir < 0 ? P_HIT : E_HIT;
+		// ゾウが打つ(h をパンダへ向けて打ち返す)
+		const serve = (h: Hane, delay = 0): void => {
+			h.dir = -1; h.t = -delay;
+			h.dur = Math.max(0.55, 1.0 - rally * 0.035) * (rand() < 0.2 ? 1.3 : 1);
+			h.arc = rand() < 0.25 ? 80 : 170 + rand() * 90;
+			// 2回をこえたら、速さが変わる羽根がまざる
+			const r0 = rand();
+			h.prof = rally < 2 ? 0 : r0 < 0.4 ? 0 : r0 < 0.6 ? 1 : r0 < 0.8 ? 2 : 3;
+			if (delay <= 0) {
+				eleSwing = 1;
+				se("hane", 0.5);
+			}
+		};
+		const newHane = (delay = 0): void => {
+			const h: Hane = { dir: -1, t: 0, dur: 1, arc: 200, prof: 0, dropX: 0, dropY: 0 };
+			serve(h, delay);
+			hanes.push(h);
+		};
+		const hanePos = (h: Hane): number[] => {
+			const u = Math.max(0, h.t) / h.dur;
+			const t = Math.min(1.25, haneProg(u, h.prof));
+			const a = h.dir < 0 ? E_HIT : P_HIT, b = h.dir < 0 ? P_HIT : E_HIT;
 			const x = a[0] + (b[0] - a[0]) * t;
-			const y = a[1] + (b[1] - a[1]) * t - haneArc * 4 * t * (1 - t);
+			const y = a[1] + (b[1] - a[1]) * t - h.arc * 4 * t * (1 - t);
 			return [x, y];
 		};
 		const haneMiss = (): void => {
-			const p = hanePos();
-			haneDir = 0; haneT = 0; dropX = p[0]; dropY = p[1];
+			// 1こでも落としたら、とんでいる羽根はぜんぶ落ちる
+			hanes.forEach((h) => {
+				const p = hanePos(h);
+				h.dir = 0; h.t = 0; h.dropX = p[0]; h.dropY = p[1];
+			});
 			if (rally > maxRally) maxRally = rally;
 			rally = 0;
 			se("ink", 0.7);
@@ -841,32 +866,61 @@ export function main(param: GameMainParameterObject): void {
 		const updateHane = (): void => {
 			swing = Math.max(0, swing - dt * 5);
 			eleSwing = Math.max(0, eleSwing - dt * 5);
-			if (haneDir === 0) {
-				haneT += dt;
-				haneWait -= dt;
-				if (haneWait <= 0) newServe();
-				return;
+			let flying = 0;
+			for (let i = hanes.length - 1; i >= 0; i--) {
+				const h = hanes[i];
+				const before = h.t;
+				h.t += dt;
+				if (h.dir === 0) {
+					if (h.t > 0.6) hanes.splice(i, 1);
+					continue;
+				}
+				flying++;
+				// 2こ目の羽根を打つ瞬間
+				if (before < 0 && h.t >= 0) {
+					eleSwing = 1; se("hane", 0.5);
+				}
+				if (phase !== "play") continue;
+				if (h.dir < 0) {
+					if (h.t > h.dur + 0.15) {
+						haneMiss();
+						return;
+					}
+				} else if (h.t >= h.dur) {
+					// ゾウが打ち返す。3回をこえると、たまに2こにふえる
+					serve(h);
+					const others = hanes.filter((o) => o.dir !== 0).length;
+					if (others < 2 && rally >= 3 && rand() < 0.35) {
+						// 2こ目は同じ速さで少しおくれて打つ(とどく間かくがあくように)
+						newHane(0.38 + rand() * 0.2);
+						hanes[hanes.length - 1].dur = h.dur;
+						popText("羽根が2こ！", fontP, 52, W / 2, 150, 0.9, -20);
+					}
+				}
 			}
-			haneT += dt;
-			if (haneDir < 0) {
-				if (haneT > haneDur + 0.15) haneMiss();
-			} else if (haneT >= haneDur) {
-				// ゾウが打ち返す
-				newServe();
+			if (flying === 0 && phase === "play") {
+				haneWait -= dt;
+				if (haneWait <= 0) newHane();
 			}
 		};
 		const tapHane = (): void => {
 			if (swing > 0.5) return;
 			swing = 1;
-			if (haneDir >= 0) {
+			// いちばん先に来る羽根をねらう
+			let best: Hane | null = null;
+			hanes.forEach((h) => {
+				if (h.dir < 0 && h.t >= 0 && (!best || Math.abs(h.t - h.dur) < Math.abs(best.t - best.dur))) best = h;
+			});
+			if (!best) {
 				se("whiff", 0.3);
 				return;
 			}
-			const d = haneT - haneDur;
+			const hb: Hane = best;
+			const d = hb.t - hb.dur;
 			if (Math.abs(d) <= 0.16) {
 				const perfect = Math.abs(d) <= 0.075;
 				rally++;
-				const pts = (perfect ? 150 : 80) + rally * (perfect ? 20 : 10);
+				const pts = (perfect ? 120 : 60) + rally * (perfect ? 12 : 6) + (hb.prof > 0 ? 40 : 0);
 				addScore(pts);
 				se("hane", 0.8);
 				se(perfect ? "perfect" : "good", 0.45);
@@ -877,9 +931,9 @@ export function main(param: GameMainParameterObject): void {
 					confetti(24, P_HIT[0], P_HIT[1]); se("cheer", 0.5);
 					popText(rally + "回つづいた！", fontP, 60, W / 2, 150, 1.0);
 				}
-				haneDir = 1; haneT = 0;
-				haneDur = Math.max(0.5, 1.0 - rally * 0.03) * (perfect ? 0.85 : 1);
-				haneArc = 160 + rand() * 100;
+				hb.dir = 1; hb.t = 0; hb.prof = 0;
+				hb.dur = Math.max(0.4, 0.75 - rally * 0.03) * (perfect ? 0.85 : 1);
+				hb.arc = 160 + rand() * 100;
 			} else if (d < -0.16) {
 				se("whiff", 0.3);
 				popText("はやい！", fontC, 36, P_HIT[0], P_HIT[1] - 120, 0.5);
@@ -901,26 +955,37 @@ export function main(param: GameMainParameterObject): void {
 			});
 			const pa = 0.4 - swing * 1.3;
 			drawRot(r, "hagoita", 372, 492, pa, 1, 1, 0.5, 0.95);
-			// タイミングの輪(羽根が来るとき、輪がちぢむ)
-			if (phase === "play" && haneDir < 0) {
-				const k = 1 - haneT / haneDur;
-				if (k > -0.2) {
-					const near = Math.abs(haneT - haneDur) <= 0.075;
+			// タイミングの輪(羽根が来るとき、輪が時間どおりにちぢむ)。羽根ごとに1つ
+			if (phase === "play") {
+				let any = false;
+				hanes.forEach((h) => {
+					if (h.dir >= 0 || h.t < 0) return;
+					const k = 1 - h.t / h.dur;
+					if (k <= -0.2) return;
+					any = true;
 					drawRot(r, "ring", P_HIT[0], P_HIT[1], 0, 0.45 + Math.max(0, k) * 1.2, Math.min(1, 1.2 - Math.abs(k)));
-					if (near) glowAt(r, P_HIT[0], P_HIT[1], 0.4, 0.8);
+					if (Math.abs(h.t - h.dur) <= 0.075) glowAt(r, P_HIT[0], P_HIT[1], 0.4, 0.8);
+				});
+				if (any) {
+					r.save(); r.opacity(0.5);
+					r.fillRect(P_HIT[0] - 22, P_HIT[1] - 2, 44, 4, "#ffffff"); r.fillRect(P_HIT[0] - 2, P_HIT[1] - 22, 4, 44, "#ffffff");
+					r.restore();
 				}
-				r.save(); r.opacity(0.5);
-				r.fillRect(P_HIT[0] - 22, P_HIT[1] - 2, 44, 4, "#ffffff"); r.fillRect(P_HIT[0] - 2, P_HIT[1] - 22, 4, 44, "#ffffff");
-				r.restore();
 			}
 			// 羽根
-			if (haneDir !== 0) {
-				const p = hanePos();
-				drawRot(r, "hane", p[0], p[1], haneT * 12 * (haneDir < 0 ? -1 : 1), 1.4);
-			} else {
-				const t = Math.min(1, haneT / 0.5);
-				drawRot(r, "hane", dropX - t * 40, dropY + (640 - dropY) * t * t, t * 3, 1.1);
-			}
+			hanes.forEach((h) => {
+				if (h.dir !== 0) {
+					if (h.t < 0) return;
+					const p = hanePos(h);
+					// 止まっている間はふるふるゆれる
+					const hover = h.prof === 3 && h.dir < 0 && h.t / h.dur > 0.3 && h.t / h.dur < 0.72;
+					const wob = hover ? Math.sin(phaseT * 40) * 4 : 0;
+					drawRot(r, "hane", p[0] + wob, p[1], h.t * 12 * (h.dir < 0 ? -1 : 1), 1.4);
+				} else {
+					const t = Math.min(1, h.t / 0.5);
+					drawRot(r, "hane", h.dropX - t * 40, h.dropY + (640 - h.dropY) * t * t, t * 3, 1.1);
+				}
+			});
 		};
 
 		// ================================================================
@@ -1042,7 +1107,7 @@ export function main(param: GameMainParameterObject): void {
 		}, (): void => {
 			sbPh = rand() * 6;
 		}, (): void => {
-			haneWait = 0.8; haneDir = 0; haneT = 1; dropX = -200; dropY = 900;
+			haneWait = 0.8;
 		}, (): void => undefined];
 		const updates = [updateKingyo, updateShateki, updateSaisen, updateHane, updateKuji];
 		const draws = [drawKingyo, drawShateki, drawSaisen, drawHane, drawKuji];
