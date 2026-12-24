@@ -1,0 +1,1228 @@
+import { GameMainParameterObject } from "./parameterObject";
+
+// ======== パンダのえんにち5番勝負 ========
+// 元旦の神社の縁日で、5つの屋台を順番にまわる。金魚すくい → 射的 → 福笑い → 羽根つき → おみくじ(合計に倍率)
+const W = 1280;
+const H = 720;
+const INTRO_SEC = 3.2; // はじめのタイトル
+const HOWTO_SEC = 2.4; // 各屋台のはじめの説明
+const TALLY_SEC = 1.4; // 各屋台のおわりの点数
+const RESULT_SEC = 7; // 結果発表(この前に点数を決める)
+const MARGIN_SEC = 1;
+const SE_VOL = 0.55;
+const BGM_VOL = 0.5;
+
+interface StageDef { id: string; name: string; weight: number; how: string[]; }
+const STAGES: StageDef[] = [
+	{ id: "kingyo", name: "金魚すくい", weight: 15, how: ["タップでポイが横に止まる → もう一度タップで縦に止まってすくう！", "金魚がかたまっている所をねらえ！ 金色の金魚は300点"] },
+	{ id: "shateki", name: "射的", weight: 16, how: ["上下するゲージをタップで止めて弾の数を決めよう(15〜30発)", "動きまわる照準が景品にかさなった時にタップで発射！"] },
+	{ id: "fuku", name: "福笑い", weight: 14, how: ["ゾウの顔に、動きまわる目・口・鼻をタップで置こう", "正しい場所に近いほど高得点！"] },
+	{ id: "hane", name: "羽根つき", weight: 15, how: ["羽根が輪にかさなった時にタップで打ち返そう", "失敗すると顔にすみでらくがき！ 続くほど速くなる"] },
+	{ id: "kuji", name: "おみくじ", weight: 12, how: ["ふき上がるおみくじをタップでつかもう(最後の3枚が有効)", "運勢で合計点に倍率がかかる！ 超大吉なら大逆転"] }
+];
+
+// おみくじ: 大凶 凶 平 末吉 小吉 中吉 吉 大吉 超大吉
+const KUJI_NAMES = ["大凶", "凶", "平", "末吉", "小吉", "中吉", "吉", "大吉", "超大吉"];
+const KUJI_WEIGHT = [16, 18, 16, 15, 13, 10, 7, 4, 1.2];
+const KUJI_VALUE = [-3, -1, 0, 1, 2, 3, 4, 6, 10];
+const KUJI_SCALE = [1.05, 1.0, 1.0, 0.95, 0.92, 0.9, 0.86, 0.8, 0.74];
+const KUJI_SPEED = [0.85, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1, 1.2, 1.35];
+
+// 射的の景品
+interface PrizeDef { id: string; pts: number; hp: number; w: number; h: number; }
+const PZ: { [k: string]: PrizeDef } = {
+	ame: { id: "pz_ame", pts: 100, hp: 2, w: 80, h: 90 },
+	caramel: { id: "pz_caramel", pts: 100, hp: 2, w: 74, h: 84 },
+	ramune: { id: "pz_ramune", pts: 120, hp: 2, w: 54, h: 110 },
+	daruma: { id: "pz_daruma", pts: 300, hp: 5, w: 110, h: 120 },
+	kokeshi: { id: "pz_kokeshi", pts: 300, hp: 4, w: 70, h: 130 },
+	robot: { id: "pz_robot", pts: 350, hp: 5, w: 96, h: 130 },
+	bear: { id: "pz_bear", pts: 800, hp: 10, w: 170, h: 190 },
+	game: { id: "pz_game", pts: 900, hp: 11, w: 170, h: 140 },
+	kin: { id: "pz_kin", pts: 2000, hp: 15, w: 140, h: 170 }
+};
+const SHELF_Y = [262, 432, 602];
+const SHELF_SET = [
+	["ame", "caramel", "kin", "ramune", "ame"],
+	["daruma", "kokeshi", "robot", "daruma", "kokeshi"],
+	["bear", "robot", "game", "daruma"]
+];
+
+const TITLES: [number, string][] = [
+	[45000, "縁日の神さま"], [30000, "屋台あらしの伝説"], [20000, "縁日マスター"], [14000, "お祭り番長"],
+	[10000, "はっぴが似合うパンダ"], [7000, "わたあめ大好き"], [4000, "迷子のパンダ"], [0, "まだまだ初詣"]
+];
+
+interface Fish { x: number; y: number; a: number; v: number; kind: number; school: number; alive: boolean; respawn: number; }
+interface Flyer { id: string; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; rot: number; s: number; }
+interface Part {
+	x: number; y: number; vx: number; vy: number; g: number; life: number; max: number;
+	size: number; col: string; img: string; spin: number; rot: number;
+}
+interface Pop { l: g.Label; life: number; vy: number; scale: number; }
+interface Prize {
+	def: PrizeDef; x: number; shelf: number; hp: number; shake: number; fall: number; gone: boolean; respawn: number; key: string;
+}
+interface Card { kind: number; x: number; y: number; vx: number; vy: number; rot: number; spin: number; alive: boolean; }
+interface Fx { kind: string; x: number; y: number; t: number; max: number; s: number; }
+
+const FISH_IMG = ["fish_red", "fish_kohaku", "fish_black", "fish_gold"];
+const FISH_PT = [10, 20, 40, 300];
+const TANK = { l: 70, t: 100, r: 1210, b: 660 };
+
+class View extends g.E {
+	draw: (r: g.Renderer) => void = () => undefined;
+	override renderSelf(r: g.Renderer): boolean {
+		this.draw(r);
+		return true;
+	}
+}
+
+export function main(param: GameMainParameterObject): void {
+	const imageIds = [
+		"keidai_bg", "logo", "chochin_on", "chochin_off", "glow", "rays", "star",
+		"panda_idle", "panda_joy", "panda_sad", "panda_focus", "panda_blind", "ele_idle", "ele_joy", "ele_hold", "ele_sad",
+		"kingyo_bg", "fish_red", "fish_kohaku", "fish_black", "fish_gold", "poi", "poi_torn", "bowl", "splash",
+		"shateki_bg", "aim", "panda_gun", "flash",
+		"fuku_bg", "face_base", "pt_eye", "pt_trunk", "pt_mouth",
+		"hane_bg", "hagoita", "hane", "ring", "ink_maru", "ink_batsu", "ink_hige",
+		"kuji_bg", "kuji_box"
+	];
+	Object.keys(PZ).forEach((k) => imageIds.push(PZ[k].id));
+	for (let i = 0; i < 9; i++) imageIds.push("kuji" + i);
+	const seIds = [
+		"tap", "lock", "scoop", "catch", "gold", "gauge", "gaugemax", "shot", "hit", "fall", "get", "place", "perfect", "good",
+		"whiff", "hane", "ink", "grab", "bad", "roll", "mult", "count", "start", "end", "finish", "cheer"
+	];
+	const scene = new g.Scene({ game: g.game, assetIds: imageIds.concat(seIds.map((s) => "se_" + s), ["bgm"]) });
+	let time = 100;
+	if (param.sessionParameter.totalTimeLimit) time = param.sessionParameter.totalTimeLimit;
+	// ランキングモードでは g.game.vars.gameState.score をスコアとして扱う
+	g.game.vars.gameState = { score: 0 };
+
+	scene.onLoad.add(() => {
+		const dt = 1 / g.game.fps;
+		const rand = (): number => param.random.generate();
+		const img = (id: string): g.ImageAsset => scene.asset.getImageById(id);
+		const surf: { [id: string]: g.Surface } = {};
+		imageIds.forEach((id) => {
+			surf[id] = g.SurfaceUtil.asSurface(img(id))!;
+		});
+		const se = (id: string, vol = 0.6): void => {
+			scene.asset.getAudioById("se_" + id).play().changeVolume(vol * SE_VOL);
+		};
+		const bgm = scene.asset.getAudioById("bgm").play();
+		bgm.changeVolume(BGM_VOL);
+
+		// ======== 時間わり ========
+		// 遊ぶ時間の合計を、5つの屋台に重みでわける
+		const fixed = INTRO_SEC + STAGES.length * (HOWTO_SEC + TALLY_SEC) + RESULT_SEC + MARGIN_SEC;
+		const wsum = STAGES.reduce((a, s) => a + s.weight, 0);
+		const playTotal = Math.max(30, time - fixed);
+		const playSec = STAGES.map((s) => s.weight * playTotal / wsum);
+
+		// ======== 状態 ========
+		type Phase = "intro" | "howto" | "play" | "tally" | "result";
+		let phase: Phase = "intro";
+		let phaseT = 0; // いまのフェーズの経過秒
+		let stage = 0;
+		let total = 0; // おみくじの前までの合計
+		const stageScore = [0, 0, 0, 0, 0];
+		let mult = 1;
+		let finalScore = 0;
+		let shake = 0;
+		let flash = 0;
+		let flashCol = "#ffffff";
+		const parts: Part[] = [];
+		const fxs: Fx[] = [];
+		const flyers: Flyer[] = [];
+
+		const view = new View({ scene, width: W, height: H });
+		scene.append(view);
+
+		// ======== 文字 ========
+		const font = (color: string, stroke: string, sw = 8): g.DynamicFont => new g.DynamicFont({
+			game: g.game, fontFamily: "sans-serif", fontWeight: "bold", size: 72, fontColor: color, strokeColor: stroke, strokeWidth: sw
+		});
+		const fontW = font("#ffffff", "#3a1e2a");
+		const fontY = font("#ffe840", "#3a1e2a");
+		const fontR = font("#ff5a6a", "#ffffff");
+		const fontP = font("#ff8ad8", "#ffffff");
+		const fontC = font("#70e8ff", "#3a1e2a");
+		type Align = "left" | "center" | "right";
+		// 幅は文字の長さぶんだけにする(広いと透明なところまで毎フレーム描いて重くなる)
+		const label = (
+			f: g.Font, size: number, x: number, y: number, text: string, align: Align = "left", parent?: g.E, minChars = 0
+		): g.Label => {
+			const w = Math.min(1260, Math.ceil(size * (1.12 * Math.max(minChars, text.length) + 0.6)));
+			const l = new g.Label({ scene, font: f, fontSize: size, text, x, y, width: w, textAlign: align, widthAutoAdjust: false });
+			if (align === "center") l.x = x - w / 2;
+			if (align === "right") l.x = x - w;
+			(parent || scene).append(l);
+			return l;
+		};
+		const setText = (l: g.Label, t: string): void => {
+			if (l.text !== t) {
+				l.text = t; l.invalidate();
+			}
+		};
+		const pops: Pop[] = [];
+		const popText = (t: string, f: g.Font, size: number, x: number, y: number, life = 0.8, vy = -60): void => {
+			const l = label(f, size, x, y, t, "center");
+			l.anchorX = 0.5;
+			l.anchorY = 0.5;
+			l.x = x;
+			l.y = y + size / 2;
+			pops.push({ l, life, vy, scale: 1.4 });
+		};
+		const hud = new g.E({ scene });
+		scene.append(hud);
+		const scoreLabel = label(fontW, 40, 20, 14, "0てん", "left", hud, 10);
+		const timeLabel = label(fontW, 40, W - 20, 14, "", "right", hud, 6);
+		const infoLabel = label(fontY, 30, W - 20, 62, "", "right", hud, 12);
+
+		// ======== 描画の道具 ========
+		const drawImg = (r: g.Renderer, id: string, x: number, y: number, sx = 1, sy = 1, alpha = 1): void => {
+			const a = img(id);
+			r.save();
+			if (alpha < 1) r.opacity(Math.max(0, alpha));
+			r.transform([sx, 0, 0, sy, x, y]);
+			r.drawImage(surf[id], 0, 0, a.width, a.height, 0, 0);
+			r.restore();
+		};
+		// まん中を (cx, cy) にして、回して大きさを変えて描く
+		const drawRot = (
+			r: g.Renderer, id: string, cx: number, cy: number, ang: number, s: number, alpha = 1, ax = 0.5, ay = 0.5
+		): void => {
+			const a = img(id);
+			r.save();
+			if (alpha < 1) r.opacity(Math.max(0, alpha));
+			const c = Math.cos(ang) * s, si = Math.sin(ang) * s;
+			r.transform([c, si, -si, c, cx, cy]);
+			r.drawImage(surf[id], 0, 0, a.width, a.height, -a.width * ax, -a.height * ay);
+			r.restore();
+		};
+		const glowAt = (r: g.Renderer, cx: number, cy: number, s: number, alpha: number): void => {
+			r.save();
+			r.setCompositeOperation("lighter");
+			drawRot(r, "glow", cx, cy, 0, s * 2.5, alpha);
+			r.setCompositeOperation("source-over");
+			r.restore();
+		};
+		const confetti = (n: number, cx = W / 2, cy = 300): void => {
+			const cols = ["#ff5a6a", "#ffd040", "#5ad8ff", "#7aff8a", "#ff8ad8", "#ffffff"];
+			for (let i = 0; i < n; i++) {
+				const a = rand() * Math.PI * 2, v = 200 + rand() * 500;
+				parts.push({
+					x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 250, g: 700, life: 1.2 + rand() * 0.6, max: 1.8,
+					size: 8 + rand() * 8, col: cols[Math.floor(rand() * cols.length)], img: "", spin: 0, rot: 0
+				});
+			}
+		};
+		const stars = (n: number, cx: number, cy: number, sp = 300): void => {
+			for (let i = 0; i < n; i++) {
+				const a = rand() * Math.PI * 2, v = sp * (0.4 + rand() * 0.8);
+				parts.push({
+					x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 300, life: 0.6 + rand() * 0.3, max: 0.9,
+					size: 26 + rand() * 20, col: "", img: "star", spin: (rand() - 0.5) * 10, rot: 0
+				});
+			}
+		};
+		const addScore = (n: number): void => {
+			stageScore[stage] += n;
+			total += n;
+		};
+
+		// ================================================================
+		// 1. 金魚すくい
+		// ================================================================
+		const fishes: Fish[] = [];
+		const schools: number[][] = []; // [位相x, 位相y, 速さx, 速さy]
+		let poiMode = "x"; // x: 横にうごく / y: 縦にうごく / scoop: すくっている
+		let poiT = 0;
+		let poiX = W / 2;
+		let poiY = 560;
+		let poiPhase = 0;
+		let scoopT = 0;
+		let caught = 0;
+		let bowlPulse = 0;
+		const POI_R = 88;
+		const spawnFish = (f: Fish, edge: boolean): void => {
+			const r = rand();
+			f.kind = r < 0.68 ? 0 : r < 0.85 ? 1 : 2;
+			f.school = Math.floor(rand() * 5);
+			if (edge) {
+				const side = Math.floor(rand() * 4);
+				f.x = side === 0 ? TANK.l + 10 : side === 1 ? TANK.r - 10 : TANK.l + rand() * (TANK.r - TANK.l);
+				f.y = side === 2 ? TANK.t + 10 : side === 3 ? TANK.b - 10 : TANK.t + rand() * (TANK.b - TANK.t);
+			} else {
+				f.x = TANK.l + 40 + rand() * (TANK.r - TANK.l - 80);
+				f.y = TANK.t + 40 + rand() * (TANK.b - TANK.t - 80);
+			}
+			f.a = rand() * Math.PI * 2;
+			f.v = 70 + rand() * 60;
+			f.alive = true;
+		};
+		// 金魚は回した絵を先に作っておく(毎フレーム回して描くと重い)
+		const FDIR = 32, FCELL = 104;
+		const FISH_S = [0.8, 0.8, 0.8, 0.95];
+		const fishAtlas: g.Surface[] = [];
+		const makeFishAtlas = (): void => {
+			for (let k = 0; k < 4; k++) {
+				const sf = g.game.resourceFactory.createSurface(FCELL * FDIR, FCELL);
+				const fr = sf.renderer();
+				fr.begin();
+				for (let d = 0; d < FDIR; d++) {
+					drawRot(fr, FISH_IMG[k], d * FCELL + FCELL / 2, FCELL / 2, d / FDIR * Math.PI * 2, FISH_S[k], 1, 0.55, 0.5);
+				}
+				fr.end();
+				fishAtlas.push(sf);
+			}
+		};
+		const initKingyo = (): void => {
+			makeFishAtlas();
+			for (let i = 0; i < 5; i++) schools.push([rand() * 6, rand() * 6, 0.35 + rand() * 0.35, 0.4 + rand() * 0.4]);
+			for (let i = 0; i < 230; i++) {
+				const f: Fish = { x: 0, y: 0, a: 0, v: 0, kind: 0, school: 0, alive: true, respawn: 0 };
+				spawnFish(f, false);
+				fishes.push(f);
+			}
+			for (let i = 0; i < 5; i++) {
+				const f: Fish = { x: 0, y: 0, a: 0, v: 0, kind: 3, school: -1, alive: true, respawn: 0 };
+				spawnFish(f, false);
+				f.kind = 3; f.school = -1; f.v = 170;
+				fishes.push(f);
+			}
+			poiPhase = rand() * 6;
+		};
+		const schoolPos = (k: number, t: number): number[] => {
+			const s = schools[k];
+			const cx = (TANK.l + TANK.r) / 2, cy = (TANK.t + TANK.b) / 2;
+			return [cx + Math.sin(t * s[2] + s[0]) * 430, cy + Math.sin(t * s[3] + s[1]) * 190];
+		};
+		const updateKingyo = (): void => {
+			const t = phaseT;
+			for (let i = 0; i < fishes.length; i++) {
+				const f = fishes[i];
+				if (!f.alive) {
+					f.respawn -= dt;
+					if (f.respawn <= 0) {
+						const keep = f.kind === 3;
+						spawnFish(f, true);
+						if (keep) {
+							f.kind = 3; f.school = -1; f.v = 170;
+						}
+					}
+					continue;
+				}
+				let want = f.a;
+				if (f.school >= 0) {
+					const p = schoolPos(f.school, t);
+					want = Math.atan2(p[1] - f.y, p[0] - f.x);
+				} else {
+					want = f.a + Math.sin(t * 2 + i) * 0.8;
+				}
+				// かべからはなれる
+				if (f.x < TANK.l + 50) want = 0;
+				else if (f.x > TANK.r - 50) want = Math.PI;
+				if (f.y < TANK.t + 40) want = Math.PI / 2;
+				else if (f.y > TANK.b - 40) want = -Math.PI / 2;
+				let d = want - f.a;
+				while (d > Math.PI) d -= Math.PI * 2;
+				while (d < -Math.PI) d += Math.PI * 2;
+				f.a += Math.max(-3 * dt, Math.min(3 * dt, d)) + (rand() - 0.5) * 0.6 * dt * 10;
+				const sp = f.v * (0.85 + Math.sin(t * 5 + i) * 0.25);
+				f.x += Math.cos(f.a) * sp * dt;
+				f.y += Math.sin(f.a) * sp * dt;
+				f.x = Math.max(TANK.l + 10, Math.min(TANK.r - 10, f.x));
+				f.y = Math.max(TANK.t + 10, Math.min(TANK.b - 10, f.y));
+			}
+			// ポイ
+			poiT += dt;
+			if (poiMode === "x") {
+				poiX = W / 2 + Math.sin(poiT * 3.4 + poiPhase) * 520;
+				poiY = 560;
+			} else if (poiMode === "y") {
+				poiY = (TANK.t + TANK.b) / 2 + Math.sin(poiT * 3.0 - Math.PI / 2) * 230;
+			} else if (poiMode === "scoop") {
+				scoopT += dt;
+				if (scoopT >= 0.5) {
+					poiMode = "x"; poiT = 0; poiPhase = Math.asin(Math.max(-1, Math.min(1, (poiX - W / 2) / 520)));
+				}
+			}
+			bowlPulse = Math.max(0, bowlPulse - dt * 3);
+		};
+		const scoop = (): void => {
+			poiMode = "scoop"; scoopT = 0;
+			se("scoop", 0.6);
+			fxs.push({ kind: "splash", x: poiX, y: poiY, t: 0, max: 0.4, s: 1 });
+			let n = 0, pts = 0, gold = 0;
+			for (let i = 0; i < fishes.length; i++) {
+				const f = fishes[i];
+				if (!f.alive) continue;
+				const dx = f.x - poiX, dy = f.y - poiY;
+				if (dx * dx + dy * dy > POI_R * POI_R) continue;
+				f.alive = false;
+				f.respawn = 1.2;
+				n++;
+				pts += FISH_PT[f.kind];
+				if (f.kind === 3) gold++;
+				flyers.push({ id: FISH_IMG[f.kind], x0: f.x, y0: f.y, x1: 1150, y1: 640, t: -n * 0.02, dur: 0.6, rot: f.a, s: 0.85 });
+			}
+			if (n === 0) {
+				popText("スカッ", fontC, 44, poiX, poiY - 120, 0.6);
+				se("whiff", 0.5);
+				return;
+			}
+			if (n >= 10) pts = Math.round(pts * 1.5);
+			caught += n;
+			addScore(pts);
+			se("catch", 0.6);
+			if (gold > 0) {
+				se("gold", 0.7); stars(10, poiX, poiY);
+				popText("金の金魚！", fontY, 60, poiX, poiY - 170, 1.0);
+			}
+			popText((n >= 10 ? "大量！ " : "") + n + "ひき +" + pts, n >= 10 ? fontP : fontW, n >= 10 ? 56 : 46, poiX, poiY - 110, 0.9);
+			if (n >= 10) {
+				shake = 0.25; confetti(16, poiX, poiY);
+			}
+		};
+		const tapKingyo = (): void => {
+			if (poiMode === "x") {
+				poiMode = "y"; poiT = 0;
+				se("lock", 0.5);
+			} else if (poiMode === "y") {
+				scoop();
+			}
+		};
+		const drawKingyo = (r: g.Renderer): void => {
+			drawImg(r, "kingyo_bg", 0, 0);
+			// 金魚
+			for (let i = 0; i < fishes.length; i++) {
+				const f = fishes[i];
+				if (!f.alive) continue;
+				const wig = Math.sin(phaseT * 14 + i) * 0.12;
+				if (f.kind === 3) glowAt(r, f.x, f.y, 0.3, 0.6);
+				let d = Math.round((f.a + wig) / (Math.PI * 2) * FDIR) % FDIR;
+				if (d < 0) d += FDIR;
+				r.drawImage(fishAtlas[f.kind], d * FCELL, 0, FCELL, FCELL, Math.round(f.x - FCELL / 2), Math.round(f.y - FCELL / 2));
+			}
+			// ねらいの線
+			if (phase === "play" && poiMode !== "scoop") {
+				r.save();
+				r.opacity(0.55);
+				r.fillRect(poiX - 2, TANK.t, 4, TANK.b - TANK.t, "#ffffff");
+				if (poiMode === "y") r.fillRect(TANK.l, poiY - 2, TANK.r - TANK.l, 4, "#ffffff");
+				r.restore();
+			}
+			// ポイとパンダのうで
+			const s = poiMode === "scoop" ? (scoopT < 0.18 ? 0.92 : 1.12) : 1;
+			const torn = phase === "tally";
+			drawRot(r, torn ? "poi_torn" : "poi", poiX, poiY, 0, s, 1, 0.5, 100 / 820);
+			// おわん
+			const bs = 1 + bowlPulse * 0.15;
+			drawRot(r, "bowl", 1150, 660, 0, bs * 0.9);
+		};
+
+		// ================================================================
+		// 2. 射的
+		// ================================================================
+		const prizes: Prize[] = [];
+		let shMode = "gauge"; // gauge / aim / wait
+		let shT = 0;
+		let gaugeLv = 0;
+		let shots = 15;
+		let lastTick = -1;
+		const aims: number[][] = []; // [ずれx, ずれy, 位相, 速さ]
+		let swarmPh = 0;
+		let recoil = 0;
+		let getCount = 0;
+		const prizeKeyAt = (shelf: number, i: number): string => SHELF_SET[shelf][i % SHELF_SET[shelf].length];
+		const placePrizes = (): void => {
+			SHELF_SET.forEach((row, sh) => {
+				const n = row.length;
+				for (let i = 0; i < n; i++) {
+					const key = prizeKeyAt(sh, i);
+					const def = PZ[key];
+					const px = 190 + (i + 0.5) * (900 / n);
+					prizes.push({ def, x: px, shelf: sh, hp: def.hp, shake: 0, fall: -1, gone: false, respawn: 0, key });
+				}
+			});
+		};
+		const gaugeShots = (lv: number): number => 15 + Math.round(15 * Math.max(0, Math.min(1, lv)) - 0.49);
+		const shotColor = (n: number): string =>
+			n >= 30 ? "#ffd040" : n >= 27 ? "#5ad8ff" : n >= 23 ? "#7aff6a" : n >= 19 ? "#ffe840" : "#ff5a4a";
+		const swarmCenter = (): number[] => [640 + Math.sin(swarmPh * 1.3) * 430, 330 + Math.sin(swarmPh * 2.1 + 1) * 190];
+		const aimPos = (k: number): number[] => {
+			const c = swarmCenter(), a = aims[k];
+			return [c[0] + a[0] + Math.sin(phaseT * a[3] + a[2]) * 22, c[1] + a[1] + Math.cos(phaseT * a[3] * 1.3 + a[2]) * 18];
+		};
+		const startAim = (): void => {
+			aims.length = 0;
+			const spread = 70 + shots * 2.5;
+			for (let k = 0; k < shots; k++) {
+				const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * spread;
+				aims.push([Math.cos(a) * d * 1.4, Math.sin(a) * d * 0.8, rand() * 6, 2 + rand() * 3]);
+			}
+		};
+		const prizeAt = (x: number, y: number): Prize | null => {
+			for (let i = prizes.length - 1; i >= 0; i--) {
+				const p = prizes[i];
+				if (p.gone || p.fall >= 0) continue;
+				const by = SHELF_Y[p.shelf];
+				if (x >= p.x - p.def.w / 2 && x <= p.x + p.def.w / 2 && y >= by - p.def.h && y <= by) return p;
+			}
+			return null;
+		};
+		const fire = (): void => {
+			shMode = "wait"; shT = 0;
+			se("shot", 0.8);
+			recoil = 1; shake = 0.3; flash = 0.25; flashCol = "#fff4c0";
+			let hits = 0;
+			for (let k = 0; k < aims.length; k++) {
+				const p = aimPos(k);
+				const pz = prizeAt(p[0], p[1]);
+				fxs.push({ kind: "hit", x: p[0], y: p[1], t: -k * 0.004, max: 0.3, s: pz ? 1 : 0.6 });
+				if (!pz) continue;
+				hits++;
+				pz.hp--;
+				pz.shake = 0.3;
+				if (pz.hp <= 0 && pz.fall < 0) {
+					pz.fall = 0;
+					addScore(pz.def.pts);
+					getCount++;
+					const by = SHELF_Y[pz.shelf] - pz.def.h / 2;
+					const big = pz.def.pts >= 800;
+					popText("GET! +" + pz.def.pts, pz.def.pts >= 2000 ? fontY : big ? fontP : fontW, big ? 56 : 42, pz.x, by - 70, 1.0);
+					stars(pz.def.pts >= 800 ? 14 : 6, pz.x, by);
+					if (pz.def.pts >= 800) {
+						confetti(24, pz.x, by); se("cheer", 0.5);
+					}
+					se("get", 0.6);
+				}
+			}
+			if (hits > 0) se("hit", 0.6);
+			addScore(hits * 5);
+		};
+		const updateShateki = (): void => {
+			shT += dt;
+			swarmPh += dt * 1.25;
+			recoil = Math.max(0, recoil - dt * 4);
+			if (shMode === "gauge") {
+				// 下から上、上から下を 0.72 秒で往復
+				const p = (shT / 0.36) % 2;
+				gaugeLv = p < 1 ? p : 2 - p;
+				const n = gaugeShots(gaugeLv);
+				if (n !== lastTick && n % 3 === 0) {
+					lastTick = n; se("gauge", 0.25);
+				}
+				if (shT > 4) {
+					shots = gaugeShots(gaugeLv); startAim(); shMode = "aim"; shT = 0;
+				}
+			} else if (shMode === "aim") {
+				if (shT > 3.5) fire();
+			} else if (shMode === "wait") {
+				if (shT > 0.9) {
+					shMode = "gauge"; shT = 0;
+				}
+			}
+			prizes.forEach((p) => {
+				p.shake = Math.max(0, p.shake - dt);
+				if (p.fall >= 0 && !p.gone) {
+					p.fall += dt;
+					if (p.fall > 0.7) {
+						p.gone = true; p.respawn = 0.8;
+					}
+				} else if (p.gone) {
+					p.respawn -= dt;
+					if (p.respawn <= 0) {
+						p.gone = false; p.fall = -1; p.hp = p.def.hp; p.shake = 0.3;
+					}
+				}
+			});
+		};
+		const tapShateki = (): void => {
+			if (shMode === "gauge") {
+				shots = gaugeShots(gaugeLv);
+				if (shots >= 30) {
+					se("gaugemax", 0.7); popText("30発 MAX!!", fontY, 64, 1060, 300, 1.0); flash = 0.3; flashCol = "#ffe080";
+				} else {
+					se("lock", 0.5); popText(shots + "発", fontW, 52, 1060, 300, 0.7);
+				}
+				startAim(); shMode = "aim"; shT = 0;
+			} else if (shMode === "aim") {
+				fire();
+			}
+		};
+		const drawShateki = (r: g.Renderer): void => {
+			drawImg(r, "shateki_bg", 0, 0);
+			// 景品
+			prizes.forEach((p) => {
+				if (p.gone) return;
+				const by = SHELF_Y[p.shelf];
+				const sh = p.shake > 0 ? Math.sin(p.shake * 60) * p.shake * 0.4 : 0;
+				if (p.fall >= 0) {
+					const t = p.fall;
+					drawRot(r, p.def.id, p.x + t * 40, by - p.def.h / 2 - 60 * t + 500 * t * t, t * 4, 1, 1 - t, 0.5, 0.5);
+				} else {
+					if (p.def.pts >= 2000) glowAt(r, p.x, by - p.def.h / 2, 0.6, 0.5 + Math.sin(phaseT * 5) * 0.2);
+					drawRot(r, p.def.id, p.x, by, sh, 1, 1, 0.5, 1);
+					// のこりの体力
+					if (p.hp < p.def.hp) {
+						const w = 60;
+						r.fillRect(p.x - w / 2 - 2, by + 4, w + 4, 10, "#3a1e2a");
+						r.fillRect(p.x - w / 2, by + 6, w * p.hp / p.def.hp, 6, "#ff5a4a");
+					}
+				}
+			});
+			// 照準
+			if (phase === "play" && shMode === "aim") {
+				for (let k = 0; k < aims.length; k++) {
+					const p = aimPos(k);
+					drawRot(r, "aim", p[0], p[1], 0, 0.75, 0.9);
+				}
+			}
+			// パンダと銃
+			drawImg(r, "panda_gun", 640 - 168, 470 + recoil * 24, 0.8, 0.8);
+			if (recoil > 0.6) {
+				r.save(); r.setCompositeOperation("lighter");
+				drawRot(r, "flash", 640, 478, 0, 1.1, recoil);
+				r.setCompositeOperation("source-over"); r.restore();
+			}
+			// ゲージ(右)
+			if (phase === "play" && shMode === "gauge") {
+				const gx = 1188, gt = 140, gh = 460;
+				r.fillRect(gx - 8, gt - 8, 76, gh + 16, "#3a1e2a");
+				for (let k = 0; k < 15; k++) {
+					const n = 16 + k;
+					r.save(); r.opacity(0.35);
+					r.fillRect(gx, gt + gh - (k + 1) * gh / 15 + 2, 60, gh / 15 - 4, shotColor(n));
+					r.restore();
+				}
+				const n = gaugeShots(gaugeLv);
+				const fh = gh * gaugeLv;
+				r.fillRect(gx, gt + gh - fh, 60, fh, shotColor(n));
+				if (n >= 30) {
+					r.save(); r.opacity(0.5 + Math.sin(phaseT * 30) * 0.5);
+					r.fillRect(gx - 8, gt - 8, 76, 30, "#ffffff");
+					r.restore();
+				}
+				r.fillRect(gx - 14, gt + gh - fh - 4, 88, 8, "#ffffff");
+			}
+		};
+
+		// ================================================================
+		// 3. 福笑い
+		// ================================================================
+		const FACE_X = 640, FACE_Y = 400;
+		// 置く順番: 右目 左目 口 鼻。tx,ty は正解の位置(顔のまん中から)
+		const FP = [
+			{ id: "pt_eye", tx: -78, ty: -60, name: "目" }, { id: "pt_eye", tx: 78, ty: -60, name: "目" },
+			{ id: "pt_mouth", tx: 0, ty: 135, name: "口" }, { id: "pt_trunk", tx: 0, ty: 40, name: "はな" }
+		];
+		const placed: number[][] = []; // [x, y, 点]
+		let fpIdx = 0;
+		let fpT = 0;
+		let fpPh = 0;
+		let fukuDone = 0;
+		let partLimit = 3;
+		let faces = 0;
+		const PART_S = [1, 1, 1, 0.85];
+		const fpPos = (): number[] => {
+			const sp = 1 + fpIdx * 0.12 + faces * 0.15;
+			return [FACE_X + Math.sin(fpT * 2.6 * sp + fpPh) * 280, FACE_Y + Math.sin(fpT * 3.5 * sp + fpPh * 1.7) * 190];
+		};
+		const placePart = (): void => {
+			const p = fpPos();
+			const d = Math.sqrt((p[0] - FACE_X - FP[fpIdx].tx) ** 2 + (p[1] - FACE_Y - FP[fpIdx].ty) ** 2);
+			let pts = Math.max(0, Math.round(300 * (1 - d / 200)));
+			se("place", 0.7);
+			if (d < 24) {
+				pts += 100; se("perfect", 0.6); stars(10, p[0], p[1]);
+				popText("ぴったり！ +" + pts, fontY, 50, p[0], p[1] - 90, 0.9);
+			} else if (pts >= 160) {
+				se("good", 0.5);
+				popText("いいね！ +" + pts, fontW, 44, p[0], p[1] - 90, 0.8);
+			} else {
+				popText((pts > 0 ? "+" + pts : "ずれた〜"), fontC, 42, p[0], p[1] - 90, 0.8);
+			}
+			addScore(pts);
+			placed.push([p[0], p[1], pts]);
+			fxs.push({ kind: "ring", x: p[0], y: p[1], t: 0, max: 0.35, s: 0.9 });
+			fpIdx++;
+			fpT = 0;
+			fpPh = rand() * 6;
+			if (fpIdx >= FP.length) {
+				fukuDone = 0.001;
+				const sum = placed.reduce((a, q) => a + q[2], 0);
+				const msg = sum >= 1100 ? "イケメンなゾウ！" : sum >= 700 ? "なかなかの顔！" : sum >= 300 ? "ちょっとヘンな顔(笑)" : "大爆笑の顔！！";
+				popText(msg, sum >= 700 ? fontY : fontP, 62, W / 2, 120, 1.4, -10);
+				se(sum >= 700 ? "get" : "cheer", 0.6);
+				confetti(30);
+			}
+		};
+		const updateFuku = (): void => {
+			if (fukuDone > 0) {
+				fukuDone += dt;
+				// できた顔を少し見せてから、つぎの顔へ
+				if (fukuDone > 1.5) {
+					fukuDone = 0; faces++; fpIdx = 0; fpT = 0; placed.length = 0;
+					se("count", 0.4);
+					popText("つぎの顔！ はやくなるよ", fontW, 46, W / 2, 120, 0.9, -20);
+				}
+				return;
+			}
+			fpT += dt;
+			if (fpT >= partLimit) placePart();
+		};
+		const tapFuku = (): void => {
+			if (fukuDone <= 0 && fpT > 0.15) placePart();
+		};
+		const drawFuku = (r: g.Renderer): void => {
+			drawImg(r, "fuku_bg", 0, 0);
+			drawImg(r, "face_base", FACE_X - 300, FACE_Y - 290);
+			// 置いたパーツ(鼻は口の上にかさねる)
+			placed.forEach((q, i) => drawRot(r, FP[i].id, q[0], q[1], 0, PART_S[i]));
+			// 動いているパーツ
+			if (phase === "play" && fukuDone <= 0 && fpIdx < FP.length) {
+				const p = fpPos();
+				drawRot(r, FP[fpIdx].id, p[0], p[1], Math.sin(fpT * 6) * 0.12, PART_S[fpIdx] * 1.05);
+				// のこり時間の輪
+				const left = 1 - fpT / partLimit;
+				r.fillRect(p[0] - 50, p[1] + 70, 100, 10, "#3a1e2a");
+				r.fillRect(p[0] - 48, p[1] + 72, 96 * left, 6, left < 0.3 ? "#ff5a4a" : "#ffe840");
+			}
+			// パンダ(目かくし)とゾウ
+			const done = fukuDone > 0;
+			drawImg(r, done ? "panda_joy" : "panda_blind", 0, 410, 0.8, 0.8);
+			drawImg(r, done ? "ele_joy" : "ele_idle", 976, 410, 0.8, 0.8);
+		};
+
+		// ================================================================
+		// 4. 羽根つき
+		// ================================================================
+		const P_HIT = [430, 360]; // パンダが打つところ
+		const E_HIT = [880, 330]; // ゾウが打つところ
+		let haneDir = -1; // -1: ゾウ→パンダ / 1: パンダ→ゾウ / 0: 落ちた
+		let haneT = 0;
+		let haneDur = 1.1;
+		let haneArc = 200;
+		let rally = 0;
+		let maxRally = 0;
+		let swing = 0;
+		let eleSwing = 0;
+		let haneWait = 0.6;
+		let dropX = 0;
+		let dropY = 0;
+		const inks: number[][] = []; // [種類, x, y]
+		const INK_POS = [[0, -40, -2], [0, 40, -2], [1, -76, 34], [1, 76, 34], [2, 0, 42]];
+		const newServe = (): void => {
+			haneDir = -1; haneT = 0;
+			haneDur = Math.max(0.52, 1.1 - rally * 0.035) * (rand() < 0.2 ? 1.35 : 1);
+			haneArc = rand() < 0.25 ? 80 : 170 + rand() * 90;
+			eleSwing = 1;
+			se("hane", 0.5);
+		};
+		const hanePos = (): number[] => {
+			const t = Math.min(1.25, haneT / haneDur);
+			const a = haneDir < 0 ? E_HIT : P_HIT, b = haneDir < 0 ? P_HIT : E_HIT;
+			const x = a[0] + (b[0] - a[0]) * t;
+			const y = a[1] + (b[1] - a[1]) * t - haneArc * 4 * t * (1 - t);
+			return [x, y];
+		};
+		const haneMiss = (): void => {
+			const p = hanePos();
+			haneDir = 0; haneT = 0; dropX = p[0]; dropY = p[1];
+			if (rally > maxRally) maxRally = rally;
+			rally = 0;
+			se("ink", 0.7);
+			const k = inks.length % INK_POS.length;
+			inks.push(INK_POS[k]);
+			popText("すみでらくがき！", fontC, 48, 260, 220, 0.9);
+			shake = 0.25;
+			haneWait = 1.0;
+		};
+		const updateHane = (): void => {
+			swing = Math.max(0, swing - dt * 5);
+			eleSwing = Math.max(0, eleSwing - dt * 5);
+			if (haneDir === 0) {
+				haneT += dt;
+				haneWait -= dt;
+				if (haneWait <= 0) newServe();
+				return;
+			}
+			haneT += dt;
+			if (haneDir < 0) {
+				if (haneT > haneDur + 0.15) haneMiss();
+			} else if (haneT >= haneDur) {
+				// ゾウが打ち返す
+				newServe();
+			}
+		};
+		const tapHane = (): void => {
+			if (swing > 0.5) return;
+			swing = 1;
+			if (haneDir >= 0) {
+				se("whiff", 0.3);
+				return;
+			}
+			const d = haneT - haneDur;
+			if (Math.abs(d) <= 0.16) {
+				const perfect = Math.abs(d) <= 0.075;
+				rally++;
+				const pts = (perfect ? 150 : 80) + rally * (perfect ? 20 : 10);
+				addScore(pts);
+				se("hane", 0.8);
+				se(perfect ? "perfect" : "good", 0.45);
+				const msg = (perfect ? "パーフェクト " : "ナイス ") + rally + "回 +" + pts;
+				popText(msg, perfect ? fontY : fontW, perfect ? 46 : 40, P_HIT[0] + 60, P_HIT[1] - 140, 0.7);
+				if (perfect) stars(6, P_HIT[0], P_HIT[1]);
+				if (rally % 10 === 0) {
+					confetti(24, P_HIT[0], P_HIT[1]); se("cheer", 0.5);
+					popText(rally + "回つづいた！", fontP, 60, W / 2, 150, 1.0);
+				}
+				haneDir = 1; haneT = 0;
+				haneDur = Math.max(0.5, 1.0 - rally * 0.03) * (perfect ? 0.85 : 1);
+				haneArc = 160 + rand() * 100;
+			} else if (d < -0.16) {
+				se("whiff", 0.3);
+				popText("はやい！", fontC, 36, P_HIT[0], P_HIT[1] - 120, 0.5);
+			}
+		};
+		const drawHane = (r: g.Renderer): void => {
+			drawImg(r, "hane_bg", 0, 0);
+			// ゾウ(右)
+			drawImg(r, "ele_hold", 800, 300);
+			const ea = -0.5 + eleSwing * 0.9;
+			drawRot(r, "hagoita", 932, 448, ea, 0.95, 1, 0.5, 0.95);
+			// パンダ(左)
+			const ink = inks.length;
+			drawImg(r, ink >= 3 ? "panda_sad" : "panda_focus", 80, 300);
+			// すみのらくがき(顔のまん中 230, 410)
+			inks.forEach((q) => {
+				const id = q[0] === 0 ? "ink_maru" : q[0] === 1 ? "ink_batsu" : "ink_hige";
+				drawRot(r, id, 230 + q[1], 410 + q[2], 0, q[0] === 2 ? 0.8 : 0.7, 0.9);
+			});
+			const pa = 0.4 - swing * 1.3;
+			drawRot(r, "hagoita", 372, 492, pa, 1, 1, 0.5, 0.95);
+			// タイミングの輪(羽根が来るとき、輪がちぢむ)
+			if (phase === "play" && haneDir < 0) {
+				const k = 1 - haneT / haneDur;
+				if (k > -0.2) {
+					const near = Math.abs(haneT - haneDur) <= 0.075;
+					drawRot(r, "ring", P_HIT[0], P_HIT[1], 0, 0.45 + Math.max(0, k) * 1.2, Math.min(1, 1.2 - Math.abs(k)));
+					if (near) glowAt(r, P_HIT[0], P_HIT[1], 0.4, 0.8);
+				}
+				r.save(); r.opacity(0.5);
+				r.fillRect(P_HIT[0] - 22, P_HIT[1] - 2, 44, 4, "#ffffff"); r.fillRect(P_HIT[0] - 2, P_HIT[1] - 22, 4, 44, "#ffffff");
+				r.restore();
+			}
+			// 羽根
+			if (haneDir !== 0) {
+				const p = hanePos();
+				drawRot(r, "hane", p[0], p[1], haneT * 12 * (haneDir < 0 ? -1 : 1), 1.4);
+			} else {
+				const t = Math.min(1, haneT / 0.5);
+				drawRot(r, "hane", dropX - t * 40, dropY + (640 - dropY) * t * t, t * 3, 1.1);
+			}
+		};
+
+		// ================================================================
+		// 5. おみくじ
+		// ================================================================
+		const cards: Card[] = [];
+		const held: number[] = []; // つかんだカード(新しいものが後ろ)。最後の3枚が有効
+		let spawnAcc = 0;
+		let grabCool = 0;
+		let lastBurst = false;
+		let kujiSlotPulse = 0;
+		const kujiPick = (): number => {
+			const sum = KUJI_WEIGHT.reduce((a, b) => a + b, 0);
+			let r = rand() * sum;
+			for (let i = 0; i < KUJI_WEIGHT.length; i++) {
+				r -= KUJI_WEIGHT[i];
+				if (r < 0) return i;
+			}
+			return 0;
+		};
+		const kujiMult = (): number => {
+			let s = 0;
+			for (let i = Math.max(0, held.length - 3); i < held.length; i++) s += KUJI_VALUE[held[i]];
+			return Math.max(0.5, Math.min(4, 1 + s * 0.1));
+		};
+		const spawnCard = (kind: number): void => {
+			const sp = KUJI_SPEED[kind];
+			cards.push({
+				kind, x: 640 + (rand() - 0.5) * 60, y: 560,
+				vx: (rand() - 0.5) * 700 * sp, vy: -(820 + rand() * 380) * sp,
+				rot: (rand() - 0.5), spin: (rand() - 0.5) * 6 * sp, alive: true
+			});
+		};
+		const updateKuji = (): void => {
+			const left = playSec[4] - phaseT;
+			spawnAcc += dt * (left < 3 ? 22 : 13);
+			while (spawnAcc >= 1) {
+				spawnAcc -= 1;
+				spawnCard(kujiPick());
+			}
+			if (!lastBurst && left < 3) {
+				lastBurst = true;
+				spawnCard(8); spawnCard(7);
+				popText("ラスト3秒！", fontR, 60, W / 2, 200, 0.9);
+			}
+			for (let i = cards.length - 1; i >= 0; i--) {
+				const c = cards[i];
+				c.vy += 900 * dt;
+				c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.spin * dt;
+				if (c.x < 60 || c.x > W - 60) c.vx = -c.vx;
+				if (!c.alive || c.y > H + 140) cards.splice(i, 1);
+			}
+			grabCool = Math.max(0, grabCool - dt);
+			kujiSlotPulse = Math.max(0, kujiSlotPulse - dt * 3);
+		};
+		const tapKuji = (x: number, y: number): void => {
+			if (grabCool > 0) return;
+			for (let i = cards.length - 1; i >= 0; i--) {
+				const c = cards[i];
+				const rr = 64 * KUJI_SCALE[c.kind];
+				if ((c.x - x) * (c.x - x) + (c.y - y) * (c.y - y) > rr * rr * 1.4) continue;
+				c.alive = false;
+				held.push(c.kind);
+				grabCool = 0.12;
+				kujiSlotPulse = 1;
+				flyers.push({ id: "kuji" + c.kind, x0: c.x, y0: c.y, x1: 800, y1: 120, t: 0, dur: 0.3, rot: c.rot, s: 0.6 });
+				const k = c.kind;
+				if (k >= 7) {
+					se("gold", 0.7); stars(k === 8 ? 16 : 8, c.x, c.y);
+					popText(KUJI_NAMES[k] + "！！", k === 8 ? fontY : fontP, k === 8 ? 72 : 58, c.x, c.y - 100, 1.0);
+					if (k === 8) {
+						confetti(30, c.x, c.y); se("cheer", 0.6); flash = 0.3; flashCol = "#fff0a0";
+					}
+				} else if (k <= 1) {
+					se("bad", 0.5);
+					popText(KUJI_NAMES[k] + "…", fontC, 48, c.x, c.y - 90, 0.8);
+				} else {
+					se("grab", 0.6);
+					popText(KUJI_NAMES[k], fontW, 44, c.x, c.y - 90, 0.6);
+				}
+				return;
+			}
+			se("whiff", 0.2);
+		};
+		const drawKuji = (r: g.Renderer): void => {
+			drawImg(r, "kuji_bg", 0, 0);
+			// カード(箱の後ろから出てくる)
+			cards.forEach((c) => {
+				if (c.kind >= 7) glowAt(r, c.x, c.y, c.kind === 8 ? 0.6 : 0.4, 0.7);
+				drawRot(r, "kuji" + c.kind, c.x, c.y, c.rot, KUJI_SCALE[c.kind]);
+			});
+			drawImg(r, "kuji_box", 510, 470);
+			drawKujiSlots(r, 640, 130, 1 + kujiSlotPulse * 0.08);
+		};
+		// 有効な3枚(上のまん中)
+		const drawKujiSlots = (r: g.Renderer, cx: number, cy: number, s: number): void => {
+			r.save();
+			r.opacity(0.75);
+			r.fillRect(cx - 250 * s, cy - 70 * s, 400 * s, 140 * s, "#3a1e2a");
+			r.restore();
+			const n = Math.min(3, held.length);
+			for (let i = 0; i < 3; i++) {
+				const x = cx - 180 * s + i * 120 * s;
+				if (i < n) {
+					const k = held[held.length - n + i];
+					if (k >= 7) glowAt(r, x, cy, 0.4 * s, 0.8);
+					drawRot(r, "kuji" + k, x, cy, 0, 0.7 * s);
+				} else {
+					r.save(); r.opacity(0.4);
+					r.fillRect(x - 36 * s, cy - 56 * s, 72 * s, 112 * s, "#ffffff");
+					r.restore();
+				}
+			}
+		};
+
+		// ======== 屋台ごとの切りかえ ========
+		const inits = [initKingyo, (): void => {
+			placePrizes();
+		}, (): void => {
+			fpPh = rand() * 6;
+			partLimit = 2.6;
+		}, (): void => {
+			haneWait = 0.8; haneDir = 0; haneT = 1; dropX = -200; dropY = 900;
+		}, (): void => undefined];
+		const updates = [updateKingyo, updateShateki, updateFuku, updateHane, updateKuji];
+		const draws = [drawKingyo, drawShateki, drawFuku, drawHane, drawKuji];
+		const tapCb = [tapKingyo, tapShateki, tapFuku, tapHane, tapKuji];
+		const howtoE = new g.E({ scene });
+		scene.append(howtoE);
+		const resultE = new g.E({ scene });
+		scene.append(resultE);
+		const clearE = (e: g.E): void => {
+			while (e.children && e.children.length) e.children[0].destroy();
+		};
+		const showHowto = (): void => {
+			clearE(howtoE);
+			const st = STAGES[stage];
+			howtoE.append(new g.FilledRect({ scene, cssColor: "rgba(40,16,30,0.6)", width: W, height: H }));
+			label(fontY, 40, W / 2, 150, "第" + (stage + 1) + "戦", "center", howtoE);
+			label(fontW, 96, W / 2, 200, st.name, "center", howtoE);
+			label(fontW, 30, W / 2, 340, st.how[0], "center", howtoE);
+			label(fontC, 30, W / 2, 390, st.how[1], "center", howtoE);
+			label(fontY, 34, W / 2, 470, "のこり " + Math.round(playSec[stage]) + " 秒", "center", howtoE);
+		};
+		const startStage = (): void => {
+			phase = "howto"; phaseT = 0;
+			inits[stage]();
+			showHowto();
+			se("count", 0.5);
+		};
+		const startPlay = (): void => {
+			phase = "play"; phaseT = 0;
+			clearE(howtoE);
+			se("start", 0.6);
+			popText("スタート！", fontY, 90, W / 2, 300, 0.8);
+		};
+		const endStage = (): void => {
+			phase = "tally"; phaseT = 0;
+			se("end", 0.6);
+			if (stage === 4) {
+				mult = kujiMult();
+				popText("倍率 ×" + mult.toFixed(1), mult >= 1.5 ? fontY : mult < 1 ? fontC : fontW, 80, W / 2, 300, 1.4, -10);
+			} else {
+				popText(STAGES[stage].name + " +" + stageScore[stage] + "てん", fontY, 64, W / 2, 300, 1.4, -10);
+			}
+			if (stage === 3 && rally > maxRally) maxRally = rally;
+		};
+
+		// ======== 結果発表 ========
+		interface EndItem { e: g.E; at: number; s: number; done: boolean; }
+		const endItems: EndItem[] = [];
+		const pop = (e: g.E, at: number, s = 1): void => {
+			e.scaleX = e.scaleY = 0;
+			e.modified();
+			endItems.push({ e, at, s, done: false });
+		};
+		const centered = (l: g.Label): g.Label => {
+			l.anchorX = 0.5;
+			l.anchorY = 0.5;
+			l.x += l.width / 2;
+			l.y += l.fontSize / 2;
+			return l;
+		};
+		const titleOf = (sc: number): string => {
+			for (let i = 0; i < TITLES.length; i++) if (sc >= TITLES[i][0]) return TITLES[i][1];
+			return TITLES[TITLES.length - 1][1];
+		};
+		const showResult = (): void => {
+			phase = "result"; phaseT = 0;
+			finalScore = Math.round(total * mult);
+			g.game.vars.gameState.score = finalScore;
+			se("finish", 0.7);
+			hud.hide();
+			resultE.append(new g.FilledRect({ scene, cssColor: "rgba(40,16,30,0.62)", width: W, height: H }));
+			pop(centered(label(fontY, 60, W / 2, 20, "けっか発表！", "center", resultE)), 0);
+			STAGES.forEach((st, i) => {
+				if (i === 4) return;
+				const y = 120 + i * 62;
+				pop(centered(label(fontW, 40, 360, y, st.name, "center", resultE)), 0.3 + i * 0.25);
+				pop(centered(label(fontY, 40, 640, y, stageScore[i] + "てん", "center", resultE)), 0.4 + i * 0.25);
+			});
+			pop(centered(label(fontW, 40, 440, 380, "ごうけい " + total + "てん", "center", resultE)), 1.4);
+			const mf = mult >= 1.5 ? fontY : mult < 1 ? fontC : fontP;
+			pop(centered(label(mf, 64, 860, 372, "× " + mult.toFixed(1), "center", resultE)), 2.0, 1.2);
+			pop(centered(label(fontW, 88, W / 2, 460, finalScore + "てん", "center", resultE)), 2.8, 1.2);
+			pop(centered(label(fontP, 46, W / 2, 580, "称号：" + titleOf(finalScore), "center", resultE)), 3.4);
+			const stat = "金魚 " + caught + "ひき　景品 " + getCount + "こ　羽根つき さいだい " + maxRally + "回";
+			pop(centered(label(fontC, 26, W / 2, 650, stat, "center", resultE)), 3.8);
+		};
+		const updateResult = (): void => {
+			endItems.forEach((it) => {
+				if (phaseT < it.at) return;
+				const t = Math.min(1, (phaseT - it.at) / 0.3);
+				const s = it.s * (t < 1 ? 1.3 - Math.abs(Math.cos(t * Math.PI * 1.2)) * 0.3 * (1 - t) : 1) * Math.min(1, t * 3);
+				it.e.scaleX = it.e.scaleY = s;
+				it.e.modified();
+				if (!it.done) {
+					it.done = true;
+					if (it.at === 2.0) {
+						se("mult", 0.8); shake = 0.4; flash = 0.3; flashCol = "#ffe080";
+					} else if (it.at === 2.8) {
+						se("cheer", 0.7); confetti(50, W / 2, 500);
+					} else if (it.at === 1.4) {
+						se("roll", 0.6);
+					} else {
+						se("tap", 0.4);
+					}
+				}
+			});
+		};
+		const drawResult = (r: g.Renderer): void => {
+			drawImg(r, "keidai_bg", 0, 0);
+			const good = mult >= 1;
+			drawImg(r, "rays", W / 2 - 400, 100, 1, 1, 0.45 + Math.sin(phaseT * 4) * 0.15);
+			drawImg(r, good ? "panda_joy" : "panda_sad", 30, 340 + (good ? -Math.abs(Math.sin(phaseT * 6)) * 20 : 0));
+			drawImg(r, good ? "ele_joy" : "ele_sad", 900, 340 + (good ? -Math.abs(Math.sin(phaseT * 6 + 1)) * 20 : 0));
+			drawKujiSlots(r, 1000, 120, 0.8);
+		};
+
+		// ======== はじめのタイトル ========
+		const drawIntro = (r: g.Renderer): void => {
+			drawImg(r, "keidai_bg", 0, 0);
+			const s = Math.min(1, phaseT * 3);
+			drawRot(r, "logo", W / 2, 300, Math.sin(phaseT * 3) * 0.03, 0.95 * (s < 1 ? s * 1.1 : 1));
+			drawImg(r, "panda_joy", 60, 350 - Math.abs(Math.sin(phaseT * 5)) * 20);
+			drawImg(r, "ele_joy", 860, 350 - Math.abs(Math.sin(phaseT * 5 + 1)) * 20);
+		};
+		const introLabel = label(fontY, 36, W / 2, 610, "5つの屋台をまわってハイスコアをめざせ！", "center");
+
+		// ======== 入力 ========
+		scene.onPointDownCapture.add((ev) => {
+			if (phase !== "play") return;
+			tapCb[stage](ev.point.x, ev.point.y);
+		});
+
+		// ======== 毎フレーム ========
+		let lastCount = -1;
+		scene.onUpdate.add(() => {
+			phaseT += dt;
+			if (phase === "intro") {
+				if (phaseT >= INTRO_SEC) {
+					introLabel.destroy();
+					startStage();
+				}
+			} else if (phase === "howto") {
+				if (phaseT >= HOWTO_SEC) startPlay();
+			} else if (phase === "play") {
+				updates[stage]();
+				const left = playSec[stage] - phaseT;
+				const n = Math.ceil(left);
+				if (n <= 3 && n > 0 && n !== lastCount) {
+					lastCount = n; se("count", 0.4);
+					popText(String(n), fontR, 80, W / 2, 560, 0.6);
+				}
+				if (left <= 0) endStage();
+			} else if (phase === "tally") {
+				if (stage === 0) updateKingyo();
+				if (stage === 4) updateKuji();
+				if (phaseT >= TALLY_SEC) {
+					stage++;
+					lastCount = -1;
+					if (stage >= STAGES.length) showResult();
+					else startStage();
+				}
+			} else if (phase === "result") {
+				updateResult();
+			}
+			// 演出
+			shake = Math.max(0, shake - dt);
+			flash = Math.max(0, flash - dt);
+			for (let i = parts.length - 1; i >= 0; i--) {
+				const p = parts[i];
+				p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.vx *= 0.97; p.vy *= 0.97;
+				p.rot += p.spin * dt;
+				p.life -= dt;
+				if (p.life <= 0) parts.splice(i, 1);
+			}
+			for (let i = fxs.length - 1; i >= 0; i--) {
+				fxs[i].t += dt;
+				if (fxs[i].t >= fxs[i].max) fxs.splice(i, 1);
+			}
+			for (let i = flyers.length - 1; i >= 0; i--) {
+				const f = flyers[i];
+				f.t += dt;
+				if (f.t >= f.dur) {
+					flyers.splice(i, 1);
+					if (f.id.indexOf("fish") === 0) bowlPulse = 1;
+				}
+			}
+			for (let i = pops.length - 1; i >= 0; i--) {
+				const pp = pops[i];
+				pp.life -= dt;
+				pp.l.y += pp.vy * dt;
+				pp.scale += (1 - pp.scale) * Math.min(1, dt * 14);
+				pp.l.scaleX = pp.l.scaleY = pp.scale;
+				pp.l.opacity = Math.min(1, pp.life * 3);
+				pp.l.modified();
+				if (pp.life <= 0) {
+					pp.l.destroy(); pops.splice(i, 1);
+				}
+			}
+			// 上の表示
+			if (phase !== "result") {
+				g.game.vars.gameState.score = total;
+				setText(scoreLabel, total + "てん");
+				const st = Math.min(stage, STAGES.length - 1);
+				setText(timeLabel, phase === "play" ? "のこり " + Math.max(0, Math.ceil(playSec[st] - phaseT)) : "");
+				let info = "";
+				if (phase === "play" || phase === "tally") {
+					if (stage === 0) info = "金魚 " + caught + "ひき";
+					else if (stage === 1) info = "景品 " + getCount + "こ";
+					else if (stage === 2) info = (faces + 1) + "まいめ " + Math.min(4, fpIdx) + "/4";
+					else if (stage === 3) info = rally + "回つづいた";
+					else if (stage === 4) info = "倍率 ×" + kujiMult().toFixed(1);
+				}
+				setText(infoLabel, info);
+			}
+			view.modified();
+		});
+
+		view.draw = (r: g.Renderer): void => {
+			r.save();
+			if (shake > 0) r.translate(Math.sin(shake * 70) * shake * 18, Math.cos(shake * 53) * shake * 10);
+			if (phase === "intro") drawIntro(r);
+			else if (phase === "result") drawResult(r);
+			else draws[stage](r);
+			// 飛んでいくもの(金魚・おみくじ)
+			flyers.forEach((f) => {
+				if (f.t < 0) return;
+				const t = f.t / f.dur;
+				const x = f.x0 + (f.x1 - f.x0) * t, y = f.y0 + (f.y1 - f.y0) * t - Math.sin(t * Math.PI) * 160;
+				drawRot(r, f.id, x, y, f.rot + t * 6, f.s * (1 - t * 0.4));
+			});
+			fxs.forEach((f) => {
+				if (f.t < 0) return;
+				const t = f.t / f.max;
+				if (f.kind === "splash") {
+					drawRot(r, "splash", f.x, f.y, 0, 0.6 + t * 0.8, 1 - t);
+				} else if (f.kind === "hit") {
+					r.save(); r.setCompositeOperation("lighter");
+					drawRot(r, "flash", f.x, f.y, t * 3, (0.25 + t * 0.2) * f.s, 1 - t);
+					r.setCompositeOperation("source-over"); r.restore();
+				} else if (f.kind === "ring") {
+					drawRot(r, "splash", f.x, f.y, 0, (0.4 + t * 0.6) * f.s, 1 - t);
+				}
+			});
+			parts.forEach((p) => {
+				r.save();
+				r.opacity(Math.min(1, p.life / p.max * 2));
+				if (p.img) {
+					const a = img(p.img);
+					const s = p.size / a.width;
+					const c = Math.cos(p.rot) * s, si = Math.sin(p.rot) * s;
+					r.transform([c, si, -si, c, p.x, p.y]);
+					r.drawImage(surf[p.img], 0, 0, a.width, a.height, -a.width / 2, -a.height / 2);
+				} else {
+					r.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size * 0.6, p.col);
+				}
+				r.restore();
+			});
+			r.restore();
+			// 上のおび(進み具合のちょうちん)
+			if (phase !== "intro" && phase !== "result") {
+				r.save(); r.opacity(0.6);
+				r.fillRect(0, 0, W, 64, "#3a1e2a");
+				r.restore();
+				for (let i = 0; i < 5; i++) {
+					const on = i <= stage;
+					drawRot(r, on ? "chochin_on" : "chochin_off", 470 + i * 85, 34, 0, i === stage ? 0.8 : 0.6);
+				}
+			}
+			if (flash > 0) {
+				r.save();
+				r.opacity(Math.min(0.6, flash * 2));
+				r.fillRect(0, 0, W, H, flashCol);
+				r.restore();
+			}
+		};
+	});
+	g.game.pushScene(scene);
+}

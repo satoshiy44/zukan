@@ -1,0 +1,730 @@
+{
+	"width": 1280,
+	"height": 720,
+	"fps": 30,
+	"main": "./script/_bootstrap.js",
+	"assets": {
+		"bgm": {
+			"type": "audio",
+			"path": "audio/bgm",
+			"systemId": "music",
+			"duration": 12800,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			},
+			"loop": true
+		},
+		"se_bad": {
+			"type": "audio",
+			"path": "audio/se_bad",
+			"systemId": "sound",
+			"duration": 520,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_catch": {
+			"type": "audio",
+			"path": "audio/se_catch",
+			"systemId": "sound",
+			"duration": 280,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_cheer": {
+			"type": "audio",
+			"path": "audio/se_cheer",
+			"systemId": "sound",
+			"duration": 1200,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_count": {
+			"type": "audio",
+			"path": "audio/se_count",
+			"systemId": "sound",
+			"duration": 140,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_end": {
+			"type": "audio",
+			"path": "audio/se_end",
+			"systemId": "sound",
+			"duration": 1400,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_fall": {
+			"type": "audio",
+			"path": "audio/se_fall",
+			"systemId": "sound",
+			"duration": 710,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_finish": {
+			"type": "audio",
+			"path": "audio/se_finish",
+			"systemId": "sound",
+			"duration": 1640,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_gauge": {
+			"type": "audio",
+			"path": "audio/se_gauge",
+			"systemId": "sound",
+			"duration": 50,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_gaugemax": {
+			"type": "audio",
+			"path": "audio/se_gaugemax",
+			"systemId": "sound",
+			"duration": 760,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_get": {
+			"type": "audio",
+			"path": "audio/se_get",
+			"systemId": "sound",
+			"duration": 780,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_gold": {
+			"type": "audio",
+			"path": "audio/se_gold",
+			"systemId": "sound",
+			"duration": 680,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_good": {
+			"type": "audio",
+			"path": "audio/se_good",
+			"systemId": "sound",
+			"duration": 300,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_grab": {
+			"type": "audio",
+			"path": "audio/se_grab",
+			"systemId": "sound",
+			"duration": 120,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_hane": {
+			"type": "audio",
+			"path": "audio/se_hane",
+			"systemId": "sound",
+			"duration": 60,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_hit": {
+			"type": "audio",
+			"path": "audio/se_hit",
+			"systemId": "sound",
+			"duration": 70,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_ink": {
+			"type": "audio",
+			"path": "audio/se_ink",
+			"systemId": "sound",
+			"duration": 450,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_lock": {
+			"type": "audio",
+			"path": "audio/se_lock",
+			"systemId": "sound",
+			"duration": 80,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_mult": {
+			"type": "audio",
+			"path": "audio/se_mult",
+			"systemId": "sound",
+			"duration": 1220,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_perfect": {
+			"type": "audio",
+			"path": "audio/se_perfect",
+			"systemId": "sound",
+			"duration": 550,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_place": {
+			"type": "audio",
+			"path": "audio/se_place",
+			"systemId": "sound",
+			"duration": 120,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_roll": {
+			"type": "audio",
+			"path": "audio/se_roll",
+			"systemId": "sound",
+			"duration": 1600,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_scoop": {
+			"type": "audio",
+			"path": "audio/se_scoop",
+			"systemId": "sound",
+			"duration": 350,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_shot": {
+			"type": "audio",
+			"path": "audio/se_shot",
+			"systemId": "sound",
+			"duration": 400,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_start": {
+			"type": "audio",
+			"path": "audio/se_start",
+			"systemId": "sound",
+			"duration": 1000,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_tap": {
+			"type": "audio",
+			"path": "audio/se_tap",
+			"systemId": "sound",
+			"duration": 60,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_whiff": {
+			"type": "audio",
+			"path": "audio/se_whiff",
+			"systemId": "sound",
+			"duration": 180,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"aim": {
+			"type": "image",
+			"path": "image/aim.png",
+			"width": 64,
+			"height": 64
+		},
+		"bowl": {
+			"type": "image",
+			"path": "image/bowl.png",
+			"width": 220,
+			"height": 140
+		},
+		"chochin_off": {
+			"type": "image",
+			"path": "image/chochin_off.png",
+			"width": 70,
+			"height": 90
+		},
+		"chochin_on": {
+			"type": "image",
+			"path": "image/chochin_on.png",
+			"width": 70,
+			"height": 90
+		},
+		"ele_hold": {
+			"type": "image",
+			"path": "image/ele_hold.png",
+			"width": 380,
+			"height": 380
+		},
+		"ele_idle": {
+			"type": "image",
+			"path": "image/ele_idle.png",
+			"width": 380,
+			"height": 380
+		},
+		"ele_joy": {
+			"type": "image",
+			"path": "image/ele_joy.png",
+			"width": 380,
+			"height": 380
+		},
+		"ele_sad": {
+			"type": "image",
+			"path": "image/ele_sad.png",
+			"width": 380,
+			"height": 380
+		},
+		"face_base": {
+			"type": "image",
+			"path": "image/face_base.png",
+			"width": 600,
+			"height": 560
+		},
+		"fish_black": {
+			"type": "image",
+			"path": "image/fish_black.png",
+			"width": 84,
+			"height": 56
+		},
+		"fish_gold": {
+			"type": "image",
+			"path": "image/fish_gold.png",
+			"width": 84,
+			"height": 56
+		},
+		"fish_kohaku": {
+			"type": "image",
+			"path": "image/fish_kohaku.png",
+			"width": 84,
+			"height": 56
+		},
+		"fish_red": {
+			"type": "image",
+			"path": "image/fish_red.png",
+			"width": 84,
+			"height": 56
+		},
+		"flash": {
+			"type": "image",
+			"path": "image/flash.png",
+			"width": 200,
+			"height": 200
+		},
+		"glow": {
+			"type": "image",
+			"path": "image/glow.png",
+			"width": 160,
+			"height": 160
+		},
+		"hagoita": {
+			"type": "image",
+			"path": "image/hagoita.png",
+			"width": 90,
+			"height": 220
+		},
+		"hane": {
+			"type": "image",
+			"path": "image/hane.png",
+			"width": 60,
+			"height": 60
+		},
+		"ink_batsu": {
+			"type": "image",
+			"path": "image/ink_batsu.png",
+			"width": 70,
+			"height": 70
+		},
+		"ink_hige": {
+			"type": "image",
+			"path": "image/ink_hige.png",
+			"width": 200,
+			"height": 60
+		},
+		"ink_maru": {
+			"type": "image",
+			"path": "image/ink_maru.png",
+			"width": 70,
+			"height": 70
+		},
+		"kuji0": {
+			"type": "image",
+			"path": "image/kuji0.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji1": {
+			"type": "image",
+			"path": "image/kuji1.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji2": {
+			"type": "image",
+			"path": "image/kuji2.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji3": {
+			"type": "image",
+			"path": "image/kuji3.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji4": {
+			"type": "image",
+			"path": "image/kuji4.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji5": {
+			"type": "image",
+			"path": "image/kuji5.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji6": {
+			"type": "image",
+			"path": "image/kuji6.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji7": {
+			"type": "image",
+			"path": "image/kuji7.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji8": {
+			"type": "image",
+			"path": "image/kuji8.png",
+			"width": 120,
+			"height": 180
+		},
+		"kuji_box": {
+			"type": "image",
+			"path": "image/kuji_box.png",
+			"width": 260,
+			"height": 300
+		},
+		"logo": {
+			"type": "image",
+			"path": "image/logo.png",
+			"width": 480,
+			"height": 480
+		},
+		"panda_blind": {
+			"type": "image",
+			"path": "image/panda_blind.png",
+			"width": 300,
+			"height": 380
+		},
+		"panda_focus": {
+			"type": "image",
+			"path": "image/panda_focus.png",
+			"width": 300,
+			"height": 380
+		},
+		"panda_gun": {
+			"type": "image",
+			"path": "image/panda_gun.png",
+			"width": 420,
+			"height": 340
+		},
+		"panda_idle": {
+			"type": "image",
+			"path": "image/panda_idle.png",
+			"width": 300,
+			"height": 380
+		},
+		"panda_joy": {
+			"type": "image",
+			"path": "image/panda_joy.png",
+			"width": 300,
+			"height": 380
+		},
+		"panda_sad": {
+			"type": "image",
+			"path": "image/panda_sad.png",
+			"width": 300,
+			"height": 380
+		},
+		"poi": {
+			"type": "image",
+			"path": "image/poi.png",
+			"width": 200,
+			"height": 820
+		},
+		"poi_torn": {
+			"type": "image",
+			"path": "image/poi_torn.png",
+			"width": 200,
+			"height": 820
+		},
+		"pt_eye": {
+			"type": "image",
+			"path": "image/pt_eye.png",
+			"width": 110,
+			"height": 100
+		},
+		"pt_mouth": {
+			"type": "image",
+			"path": "image/pt_mouth.png",
+			"width": 170,
+			"height": 100
+		},
+		"pt_trunk": {
+			"type": "image",
+			"path": "image/pt_trunk.png",
+			"width": 150,
+			"height": 250
+		},
+		"pz_ame": {
+			"type": "image",
+			"path": "image/pz_ame.png",
+			"width": 80,
+			"height": 90
+		},
+		"pz_bear": {
+			"type": "image",
+			"path": "image/pz_bear.png",
+			"width": 170,
+			"height": 190
+		},
+		"pz_caramel": {
+			"type": "image",
+			"path": "image/pz_caramel.png",
+			"width": 74,
+			"height": 84
+		},
+		"pz_daruma": {
+			"type": "image",
+			"path": "image/pz_daruma.png",
+			"width": 110,
+			"height": 120
+		},
+		"pz_game": {
+			"type": "image",
+			"path": "image/pz_game.png",
+			"width": 170,
+			"height": 140
+		},
+		"pz_kin": {
+			"type": "image",
+			"path": "image/pz_kin.png",
+			"width": 140,
+			"height": 170
+		},
+		"pz_kokeshi": {
+			"type": "image",
+			"path": "image/pz_kokeshi.png",
+			"width": 70,
+			"height": 130
+		},
+		"pz_ramune": {
+			"type": "image",
+			"path": "image/pz_ramune.png",
+			"width": 54,
+			"height": 110
+		},
+		"pz_robot": {
+			"type": "image",
+			"path": "image/pz_robot.png",
+			"width": 96,
+			"height": 130
+		},
+		"rays": {
+			"type": "image",
+			"path": "image/rays.png",
+			"width": 800,
+			"height": 800
+		},
+		"splash": {
+			"type": "image",
+			"path": "image/splash.png",
+			"width": 260,
+			"height": 260
+		},
+		"star": {
+			"type": "image",
+			"path": "image/star.png",
+			"width": 48,
+			"height": 48
+		},
+		"_bootstrap": {
+			"type": "script",
+			"path": "script/_bootstrap.js",
+			"global": true
+		},
+		"main": {
+			"type": "script",
+			"path": "script/main.js",
+			"global": true
+		},
+		"parameterObject": {
+			"type": "script",
+			"path": "script/parameterObject.js",
+			"global": true
+		},
+		"ring": {
+			"type": "image",
+			"path": "image/ring.png",
+			"width": 200,
+			"height": 200
+		},
+		"fuku_bg": {
+			"type": "image",
+			"path": "image/fuku_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"hane_bg": {
+			"type": "image",
+			"path": "image/hane_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"keidai_bg": {
+			"type": "image",
+			"path": "image/keidai_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"kingyo_bg": {
+			"type": "image",
+			"path": "image/kingyo_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"kuji_bg": {
+			"type": "image",
+			"path": "image/kuji_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"shateki_bg": {
+			"type": "image",
+			"path": "image/shateki_bg.jpg",
+			"width": 1280,
+			"height": 720
+		}
+	},
+	"environment": {
+		"sandbox-runtime": "3",
+		"akashic-runtime": {
+			"version": "~3.13.4-0",
+			"flavor": "-canvas"
+		},
+		"nicolive": {
+			"supportedModes": [
+				"ranking"
+			],
+			"preferredSessionParameters": {
+				"totalTimeLimit": 100
+			}
+		}
+	},
+	"globalScripts": []
+}
