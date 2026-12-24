@@ -5,12 +5,12 @@ import { GameMainParameterObject } from "./parameterObject";
 const W = 1280;
 const H = 720;
 const INTRO_SEC = 3.2; // はじめのタイトル
-const HOWTO_SEC = 2.4; // 各屋台のはじめの説明
+const HOWTO_SEC = 2.8; // 各屋台のはじめの説明
 const TALLY_SEC = 1.4; // 各屋台のおわりの点数
 const RESULT_SEC = 7; // 結果発表(この前に点数を決める)
 const MARGIN_SEC = 1;
-const SE_VOL = 0.55;
-const BGM_VOL = 0.5;
+const SE_VOL = 0.8;
+const BGM_VOL = 0.42;
 
 interface StageDef { id: string; name: string; weight: number; how: string[]; }
 const STAGES: StageDef[] = [
@@ -517,11 +517,11 @@ export function main(param: GameMainParameterObject): void {
 				if (n !== lastTick && n % 3 === 0) {
 					lastTick = n; se("gauge", 0.25);
 				}
-				if (shT > 4) {
+				if (shT > 4 && phase === "play") {
 					shots = gaugeShots(gaugeLv); startAim(); shMode = "aim"; shT = 0;
 				}
 			} else if (shMode === "aim") {
-				if (shT > 3.5) fire();
+				if (shT > 3.5 && phase === "play") fire();
 			} else if (shMode === "wait") {
 				if (shT > 0.9) {
 					shMode = "gauge"; shT = 0;
@@ -708,6 +708,10 @@ export function main(param: GameMainParameterObject): void {
 				// 箱に入った?(箱の上半分にとどいたら)
 				if (Math.abs(c.x - sbX) < SBOX_W / 2 - 10 && c.y < sbY + SBOX_H * 0.55 && c.y > sbY - 20) {
 					gone = true;
+					if (phase !== "play") {
+						coins5.splice(i, 1);
+						continue;
+					}
 					sIn++;
 					yen += COIN_YEN[c.kind];
 					addScore(COIN_YEN[c.kind]);
@@ -1053,7 +1057,9 @@ export function main(param: GameMainParameterObject): void {
 		const showHowto = (): void => {
 			clearE(howtoE);
 			const st = STAGES[stage];
-			howtoE.append(new g.FilledRect({ scene, cssColor: "rgba(40,16,30,0.6)", width: W, height: H }));
+			howtoE.append(new g.FilledRect({ scene, cssColor: "rgba(40,16,30,0.45)", width: W, height: H }));
+			// 説明の文字が読みやすいように、まん中に濃い板をしく
+			howtoE.append(new g.FilledRect({ scene, cssColor: "rgba(40,16,30,0.72)", x: 90, y: 130, width: W - 180, height: 400 }));
 			label(fontY, 40, W / 2, 150, "第" + (stage + 1) + "戦", "center", howtoE);
 			label(fontW, 96, W / 2, 200, st.name, "center", howtoE);
 			label(fontW, 30, W / 2, 340, st.how[0], "center", howtoE);
@@ -1196,7 +1202,7 @@ export function main(param: GameMainParameterObject): void {
 				}
 				if (left <= 0) endStage();
 			} else if (phase === "tally") {
-				if (stage === 0) updateKingyo();
+				if (stage <= 2) updates[stage]();
 				if (stage === 4) updateKuji();
 				if (phaseT >= TALLY_SEC) {
 					stage++;
