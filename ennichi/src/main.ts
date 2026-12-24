@@ -4,21 +4,22 @@ import { GameMainParameterObject } from "./parameterObject";
 // 元旦の神社の縁日で、5つの屋台を順番にまわる。金魚すくい → 射的 → さいせんなげ → 羽根つき → おみくじ(合計に倍率)
 const W = 1280;
 const H = 720;
-const INTRO_SEC = 3.2; // はじめのタイトル
-const HOWTO_SEC = 2.8; // 各屋台のはじめの説明
-const TALLY_SEC = 1.4; // 各屋台のおわりの点数
+const INTRO_SEC = 2.6; // はじめのタイトル
+const HOWTO_SEC = 2.5; // 各屋台のはじめの説明
+const TALLY_SEC = 1.2; // 各屋台のおわりの点数
 const RESULT_SEC = 7; // 結果発表(この前に点数を決める)
-const MARGIN_SEC = 1;
+// ニコ生では読み込みの時間も制限時間に入るので、最後に余裕をとって結果発表が切れないようにする
+const MARGIN_SEC = 7;
 const SE_VOL = 0.8;
 const BGM_VOL = 0.42;
 
 interface StageDef { id: string; name: string; weight: number; how: string[]; }
 const STAGES: StageDef[] = [
-	{ id: "kingyo", name: "金魚すくい", weight: 15, how: ["タップでポイが横に止まる → もう一度タップで縦に止まってすくう！", "金魚がかたまっている所をねらえ！ 金色の金魚は300点"] },
+	{ id: "kingyo", name: "金魚すくい", weight: 14, how: ["タップでポイが横に止まる → もう一度タップで縦に止まってすくう！", "金魚がかたまっている所をねらえ！ 金色の金魚は300点"] },
 	{ id: "shateki", name: "射的", weight: 16, how: ["上下するゲージをタップで止めて弾の数を決めよう(15〜30発)", "動きまわる照準が景品にかさなった時にタップで発射！"] },
 	{ id: "saisen", name: "さいせんなげ", weight: 14, how: ["画面をなぞってパンダを動かそう。お金は自動で連写！", "ふわふわ動くさいせん箱に入った金額がスコア。ハトとカラスに注意"] },
-	{ id: "hane", name: "羽根つき", weight: 15, how: ["羽根が輪にかさなった時にタップで打ち返そう", "とちゅうで速さが変わったり2こ来たりする！ 失敗すると顔にすみ"] },
-	{ id: "kuji", name: "おみくじ", weight: 12, how: ["ふき上がるおみくじをタップでつかもう(最後の3枚が有効)", "運勢で合計点に倍率がかかる！ 超大吉なら大逆転"] }
+	{ id: "hane", name: "羽根つき", weight: 18, how: ["羽根が輪にかさなった時にタップで打ち返そう", "とちゅうで速さが変わったり2こ来たりする！ 失敗すると顔にすみ"] },
+	{ id: "kuji", name: "おみくじ", weight: 11, how: ["ふき上がるおみくじをタップでつかもう(最後の3枚が有効)", "運勢で合計点に倍率がかかる！ 超大吉なら大逆転"] }
 ];
 
 // おみくじ: 大凶 凶 平 末吉 小吉 中吉 吉 大吉 超大吉
