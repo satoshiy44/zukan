@@ -100,7 +100,6 @@
 	charImg("panda_joy", 300, 380, (x) => pandaBody(x, 150, 160, 1, "joy", "up"));
 	charImg("panda_sad", 300, 380, (x) => pandaBody(x, 150, 160, 1, "sad", "side"));
 	charImg("panda_focus", 300, 380, (x) => pandaBody(x, 150, 160, 1, "focus", "hold"));
-	charImg("panda_blind", 300, 380, (x) => pandaBody(x, 150, 160, 1, "blind", "hold"));
 	charImg("ele_idle", 380, 380, (x) => elephantBody(x, 190, 160, 1, "normal", "down", "down"));
 	charImg("ele_joy", 380, 380, (x) => elephantBody(x, 190, 160, 1, "joy", "up", "up"));
 	charImg("ele_hold", 380, 380, (x) => elephantBody(x, 190, 160, 1, "normal", "hold", "down"));

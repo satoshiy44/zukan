@@ -377,12 +377,6 @@
 			"width": 380,
 			"height": 380
 		},
-		"face_base": {
-			"type": "image",
-			"path": "image/face_base.png",
-			"width": 600,
-			"height": 560
-		},
 		"fish_black": {
 			"type": "image",
 			"path": "image/fish_black.png",
@@ -515,12 +509,6 @@
 			"width": 480,
 			"height": 480
 		},
-		"panda_blind": {
-			"type": "image",
-			"path": "image/panda_blind.png",
-			"width": 300,
-			"height": 380
-		},
 		"panda_focus": {
 			"type": "image",
 			"path": "image/panda_focus.png",
@@ -562,24 +550,6 @@
 			"path": "image/poi_torn.png",
 			"width": 200,
 			"height": 820
-		},
-		"pt_eye": {
-			"type": "image",
-			"path": "image/pt_eye.png",
-			"width": 110,
-			"height": 100
-		},
-		"pt_mouth": {
-			"type": "image",
-			"path": "image/pt_mouth.png",
-			"width": 170,
-			"height": 100
-		},
-		"pt_trunk": {
-			"type": "image",
-			"path": "image/pt_trunk.png",
-			"width": 150,
-			"height": 250
 		},
 		"pz_ame": {
 			"type": "image",
@@ -674,12 +644,6 @@
 			"width": 200,
 			"height": 200
 		},
-		"fuku_bg": {
-			"type": "image",
-			"path": "image/fuku_bg.jpg",
-			"width": 1280,
-			"height": 720
-		},
 		"hane_bg": {
 			"type": "image",
 			"path": "image/hane_bg.jpg",
@@ -709,6 +673,114 @@
 			"path": "image/shateki_bg.jpg",
 			"width": 1280,
 			"height": 720
+		},
+		"se_clatter": {
+			"type": "audio",
+			"path": "audio/se_clatter",
+			"systemId": "sound",
+			"duration": 250,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_coin": {
+			"type": "audio",
+			"path": "audio/se_coin",
+			"systemId": "sound",
+			"duration": 350,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_suzu": {
+			"type": "audio",
+			"path": "audio/se_suzu",
+			"systemId": "sound",
+			"duration": 900,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"coin0": {
+			"type": "image",
+			"path": "image/coin0.png",
+			"width": 60,
+			"height": 60
+		},
+		"coin1": {
+			"type": "image",
+			"path": "image/coin1.png",
+			"width": 64,
+			"height": 64
+		},
+		"coin2": {
+			"type": "image",
+			"path": "image/coin2.png",
+			"width": 64,
+			"height": 64
+		},
+		"coin3": {
+			"type": "image",
+			"path": "image/coin3.png",
+			"width": 64,
+			"height": 64
+		},
+		"coin4": {
+			"type": "image",
+			"path": "image/coin4.png",
+			"width": 68,
+			"height": 68
+		},
+		"coin5": {
+			"type": "image",
+			"path": "image/coin5.png",
+			"width": 72,
+			"height": 72
+		},
+		"coin6": {
+			"type": "image",
+			"path": "image/coin6.png",
+			"width": 84,
+			"height": 112
+		},
+		"panda_throw0": {
+			"type": "image",
+			"path": "image/panda_throw0.png",
+			"width": 360,
+			"height": 330
+		},
+		"panda_throw1": {
+			"type": "image",
+			"path": "image/panda_throw1.png",
+			"width": 360,
+			"height": 330
+		},
+		"saisen_bg": {
+			"type": "image",
+			"path": "image/saisen_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"saisen_box": {
+			"type": "image",
+			"path": "image/saisen_box.png",
+			"width": 320,
+			"height": 190
+		},
+		"suzu": {
+			"type": "image",
+			"path": "image/suzu.png",
+			"width": 120,
+			"height": 380
 		}
 	},
 	"environment": {

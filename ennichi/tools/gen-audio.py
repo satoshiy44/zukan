@@ -255,3 +255,9 @@ for k in range(22):
     voices.append(sweep(random.uniform(0.3, 0.6), f, f * random.uniform(1.1, 1.4), "tri", 0.05, 0.5))
     offs.append(random.uniform(0, 0.5))
 save("se_cheer", mix(cheer, *voices, offsets=[0] + offs))
+save("se_coin", mix(bell(note(100), 0.25, 0.22), bell(note(103), 0.3, 0.16), tone(5200, 0.03, "sq", 0.04, 0.001, 0.03), offsets=[0, 0.05, 0]))
+suzu = [0.0] * int(0.9 * SR)
+for k in range(14):
+    place(bell(note(96 + (k % 3) * 2), 0.3, 0.16 * (1 - k / 16)), suzu, k * 0.05)
+save("se_suzu", suzu)
+save("se_clatter", mix(*[tone(2400 - k * 300, 0.04, "sq", 0.06, 0.001, 0.04) for k in range(4)], [v * 0.3 for v in noise(0.1, 0.4, 2.0)], offsets=[0, 0.09, 0.16, 0.21, 0]))

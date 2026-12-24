@@ -89,7 +89,7 @@ W, H = 1280, 720
 p = img("keidai_bg").resize((W, H))
 p = ImageEnhance.Brightness(p.filter(ImageFilter.GaussianBlur(4))).enhance(0.75).convert("RGBA")
 rays(p, 250, 300, 30, (255, 240, 180, 40))
-STAGES = [("kingyo", "金魚すくい"), ("shateki", "射的"), ("fuku", "福笑い"), ("hane", "羽根つき"), ("kuji", "おみくじ")]
+STAGES = [("kingyo", "金魚すくい"), ("shateki", "射的"), ("saisen", "さいせんなげ"), ("hane", "羽根つき"), ("kuji", "おみくじ")]
 TW, TH = 372, 210
 dp = ImageDraw.Draw(p)
 ft = ImageFont.truetype(FONT, 30)

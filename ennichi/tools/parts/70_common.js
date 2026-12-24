@@ -24,7 +24,7 @@
 			rr(x, sx - 126 * s, sy + 40 * s, 252 * s, 36 * s, 4, "#c88a4a", OL, 4);
 		};
 		stall(150, 400, 0.95, "#ff4a5a", "金魚"); stall(390, 360, 0.8, "#3a8ae0", "射的");
-		stall(890, 360, 0.8, "#ff8a20", "福笑い"); stall(1130, 400, 0.95, "#3ab05a", "羽根つき");
+		stall(890, 360, 0.8, "#ff8a20", "わたあめ"); stall(1130, 400, 0.95, "#3ab05a", "羽根つき");
 		// ちょうちんのひも
 		x.strokeStyle = OL; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 40); x.quadraticCurveTo(640, 150, 1280, 40); x.stroke();
 		for (let i = 0; i < 13; i++) { const lx = 50 + i * 98, ly = 40 + Math.sin(i / 12 * Math.PI) * 54 + 26; chochin(x, lx, ly, 20, i % 2 ? "#ffffff" : "#ff5a4a"); }
