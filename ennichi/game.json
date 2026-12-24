@@ -710,47 +710,11 @@
 				]
 			}
 		},
-		"coin0": {
-			"type": "image",
-			"path": "image/coin0.png",
-			"width": 60,
-			"height": 60
-		},
 		"coin1": {
 			"type": "image",
 			"path": "image/coin1.png",
 			"width": 64,
 			"height": 64
-		},
-		"coin2": {
-			"type": "image",
-			"path": "image/coin2.png",
-			"width": 64,
-			"height": 64
-		},
-		"coin3": {
-			"type": "image",
-			"path": "image/coin3.png",
-			"width": 64,
-			"height": 64
-		},
-		"coin4": {
-			"type": "image",
-			"path": "image/coin4.png",
-			"width": 68,
-			"height": 68
-		},
-		"coin5": {
-			"type": "image",
-			"path": "image/coin5.png",
-			"width": 72,
-			"height": 72
-		},
-		"coin6": {
-			"type": "image",
-			"path": "image/coin6.png",
-			"width": 84,
-			"height": 112
 		},
 		"panda_throw0": {
 			"type": "image",
@@ -776,11 +740,29 @@
 			"width": 320,
 			"height": 190
 		},
-		"suzu": {
+		"hato0": {
 			"type": "image",
-			"path": "image/suzu.png",
-			"width": 120,
-			"height": 380
+			"path": "image/hato0.png",
+			"width": 130,
+			"height": 100
+		},
+		"hato1": {
+			"type": "image",
+			"path": "image/hato1.png",
+			"width": 130,
+			"height": 100
+		},
+		"karasu0": {
+			"type": "image",
+			"path": "image/karasu0.png",
+			"width": 150,
+			"height": 120
+		},
+		"karasu1": {
+			"type": "image",
+			"path": "image/karasu1.png",
+			"width": 150,
+			"height": 120
 		}
 	},
 	"environment": {

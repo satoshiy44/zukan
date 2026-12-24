@@ -16,7 +16,7 @@ interface StageDef { id: string; name: string; weight: number; how: string[]; }
 const STAGES: StageDef[] = [
 	{ id: "kingyo", name: "金魚すくい", weight: 15, how: ["タップでポイが横に止まる → もう一度タップで縦に止まってすくう！", "金魚がかたまっている所をねらえ！ 金色の金魚は300点"] },
 	{ id: "shateki", name: "射的", weight: 16, how: ["上下するゲージをタップで止めて弾の数を決めよう(15〜30発)", "動きまわる照準が景品にかさなった時にタップで発射！"] },
-	{ id: "saisen", name: "さいせんなげ", weight: 14, how: ["動くさいせん箱が まん中に来た時にタップでお金を投げよう", "続けて入るとお金がランクアップ！ ど真ん中なら鈴が鳴って2倍"] },
+	{ id: "saisen", name: "さいせんなげ", weight: 14, how: ["画面をなぞってパンダを動かそう。5円玉は自動で連写！", "ふわふわ動くさいせん箱に入った金額がスコア。ハトとカラスに注意"] },
 	{ id: "hane", name: "羽根つき", weight: 15, how: ["羽根が輪にかさなった時にタップで打ち返そう", "失敗すると顔にすみでらくがき！ 続くほど速くなる"] },
 	{ id: "kuji", name: "おみくじ", weight: 12, how: ["ふき上がるおみくじをタップでつかもう(最後の3枚が有効)", "運勢で合計点に倍率がかかる！ 超大吉なら大逆転"] }
 ];
@@ -84,9 +84,9 @@ export function main(param: GameMainParameterObject): void {
 		"panda_idle", "panda_joy", "panda_sad", "panda_focus", "panda_throw0", "panda_throw1", "ele_idle", "ele_joy", "ele_hold", "ele_sad",
 		"kingyo_bg", "fish_red", "fish_kohaku", "fish_black", "fish_gold", "poi", "poi_torn", "bowl", "splash",
 		"shateki_bg", "aim", "panda_gun", "flash",
-		"saisen_bg", "saisen_box", "suzu",
+		"saisen_bg", "saisen_box", "hato0", "hato1", "karasu0", "karasu1",
 		"hane_bg", "hagoita", "hane", "ring", "ink_maru", "ink_batsu", "ink_hige",
-		"kuji_bg", "kuji_box", "coin0", "coin1", "coin2", "coin3", "coin4", "coin5", "coin6"
+		"kuji_bg", "kuji_box", "coin1"
 	];
 	Object.keys(PZ).forEach((k) => imageIds.push(PZ[k].id));
 	for (let i = 0; i < 9; i++) imageIds.push("kuji" + i);
@@ -613,137 +613,172 @@ export function main(param: GameMainParameterObject): void {
 		};
 
 		// ================================================================
-		// 3. さいせんなげ
+		// 3. さいせんなげ(縦シューティング)
 		// ================================================================
-		// さいせん箱が左右に動く。タップでまっすぐ前(LANE_X)へお金を投げ、とどいた時に箱がそこにあれば入る
-		const LANE_X = 640;
-		const BOX_Y = 404; // 箱の絵の上
-		const BOX_W = 288;
-		const COIN_FLY = 0.42;
-		const COIN_PT = [20, 50, 80, 120, 180, 250, 400];
-		const COIN_NAME = ["1円", "5円", "10円", "50円", "100円", "500円", "小判"];
-		interface Coin { tier: number; t: number; done: boolean; miss: boolean; mx: number; }
-		const coins: Coin[] = [];
-		let boxX = LANE_X;
-		let boxPh = 0;
-		let boxSpd = 2.6;
-		let nextSpd = 2.6;
-		const boxAmp = 300;
-		let throwCool = 0;
+		// パンダは画面の下。指でなぞった所へ動き、5円玉を自動で連写する。
+		// さいせん箱は上のほうでふわふわ動く。入った金額がそのままスコア。ハトとカラスがじゃまをする
+		const COIN_YEN = 5;
+		const COIN_SPEED = 1100;
+		const FIRE_SEC = 1 / 15;
+		const PANDA_Y = 640; // パンダの手のあたり
+		const SBOX_W = 200, SBOX_H = 118; // 箱の大きさ(0.65倍)
+		interface Shot { x: number; y: number; rot: number; alive: boolean; }
+		interface Bird { kind: number; x: number; y: number; vx: number; vy: number; hp: number; t: number; alive: boolean; hitT: number; }
+		const coins5: Shot[] = [];
+		const birds: Bird[] = [];
+		let pandaX = W / 2;
+		let pandaTX = W / 2;
+		let fireAcc = 0;
 		let throwPose = 0;
-		let sCombo = 0;
-		let sMax = 0;
+		let stun = 0;
+		let yen = 0;
 		let sIn = 0;
-		let suzuSwing = 0;
+		let sbX = W / 2;
+		let sbY = 170;
+		let sbPh = 0;
 		let boxPulse = 0;
-		const coinTier = (): number => Math.min(6, Math.floor(sCombo / 3));
-		const coinPos = (c: Coin): number[] => {
-			const t = Math.min(1, c.t / COIN_FLY);
-			const x0 = 676, y0 = 520, y1 = BOX_Y + 30;
-			return [x0 + (LANE_X - x0) * t, y0 + (y1 - y0) * t - 260 * 4 * t * (1 - t), 1 - t * 0.45];
-		};
+		let birdAcc = 0;
+		let nextMile = 100;
 		const updateSaisen = (): void => {
-			// 箱の動き: れんぞくで入るほど速く、たまに向きや速さが変わる
-			// 速さは、箱が端にいる時だけ変える(飛んでいるお金がずるく外れないように)
-			const wasRight = Math.cos(boxPh) > 0;
-			boxPh += dt * boxSpd;
-			if (wasRight !== Math.cos(boxPh) > 0) {
-				boxSpd = nextSpd;
-			}
-			boxX = LANE_X + Math.sin(boxPh) * boxAmp;
-			throwCool = Math.max(0, throwCool - dt);
+			const t = phaseT;
+			// 箱: ゆっくり大きく+小さく速く、の重ねでふわふわ。後半ほど速い
+			sbPh += dt * (0.8 + Math.min(1, t / playSec[2]) * 0.7);
+			sbX = W / 2 + Math.sin(sbPh * 1.1) * 360 + Math.sin(sbPh * 2.9 + 1) * 90;
+			sbY = 170 + Math.sin(sbPh * 1.7) * 40;
+			boxPulse = Math.max(0, boxPulse - dt * 5);
+			// パンダ: 指の位置へ近づく
+			stun = Math.max(0, stun - dt);
+			if (stun <= 0) pandaX += (pandaTX - pandaX) * Math.min(1, dt * 14);
+			pandaX = Math.max(120, Math.min(W - 120, pandaX));
 			throwPose = Math.max(0, throwPose - dt);
-			suzuSwing = Math.max(0, suzuSwing - dt * 1.5);
-			boxPulse = Math.max(0, boxPulse - dt * 4);
-			for (let i = coins.length - 1; i >= 0; i--) {
-				const c = coins[i];
-				c.t += dt;
-				if (!c.done && c.t >= COIN_FLY) {
-					c.done = true;
-					const d = Math.abs(boxX - LANE_X);
-					if (d <= BOX_W / 2 - 36) {
-						sCombo++; sIn++;
-						if (sCombo > sMax) sMax = sCombo;
-						const center = d < 34;
-						let pts = COIN_PT[c.tier] + sCombo * 8;
-						if (center) pts *= 2;
-						addScore(pts);
-						boxPulse = 1;
-						se("coin", 0.7);
-						const py = BOX_Y - 40;
-						if (center) {
-							suzuSwing = 1; se("suzu", 0.55); stars(8, LANE_X, py);
-							popText("ど真ん中！ +" + pts, fontY, 50, LANE_X, py - 60, 0.8);
-						} else {
-							popText(COIN_NAME[c.tier] + " +" + pts, fontW, 42, LANE_X, py - 50, 0.7);
-						}
-						if (c.tier === 1 && sCombo % 3 === 1) popText("ご縁がありますように！", fontP, 36, LANE_X, py - 120, 0.9, -20);
-						// 3回ごとにお金がランクアップ
-						if (sCombo % 3 === 0 && sCombo / 3 <= 6) {
-							se("gold", 0.6); confetti(14, LANE_X, py);
-							popText(COIN_NAME[coinTier()] + "にランクアップ！", fontP, 50, W / 2, 150, 1.0, -20);
-						}
-						nextSpd = Math.min(4.6, 2.6 + sCombo * 0.12) * (0.85 + rand() * 0.3);
-					} else {
-						c.miss = true;
-						c.mx = (rand() - 0.5) * 300;
-						se("clatter", 0.6);
-						if (sCombo >= 3) popText(sCombo + "回で とぎれた…", fontC, 40, LANE_X, BOX_Y - 80, 0.8);
-						else popText("カラン…", fontC, 40, LANE_X, BOX_Y - 80, 0.6);
-						sCombo = 0;
-						nextSpd = 2.6;
-						throwCool = Math.max(throwCool, 0.6); // 外すと少し投げられない
+			// 連写
+			if (phase === "play" && stun <= 0) {
+				fireAcc += dt;
+				while (fireAcc >= FIRE_SEC) {
+					fireAcc -= FIRE_SEC;
+					coins5.push({ x: pandaX + 30 + (rand() - 0.5) * 14, y: PANDA_Y - 30, rot: rand() * 6, alive: true });
+					throwPose = 0.05;
+				}
+			}
+			// じゃまもの: ハト(横切る・お金を食べる)とカラス(パンダに向かってくる)
+			birdAcc += dt * (0.7 + t * 0.04);
+			if (phase === "play" && birdAcc >= 1) {
+				birdAcc -= 1;
+				if (rand() < 0.6) {
+					const fromL = rand() < 0.5;
+					birds.push({
+						kind: 0, x: fromL ? -70 : W + 70, y: 280 + rand() * 200, vx: (fromL ? 1 : -1) * (220 + rand() * 160), vy: 0,
+						hp: 99, t: 0, alive: true, hitT: 0
+					});
+				} else {
+					const bx = 200 + rand() * (W - 400);
+					const ang = Math.atan2(PANDA_Y - 40, pandaX - bx);
+					const v = 230;
+					birds.push({ kind: 1, x: bx, y: -60, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, hp: 4, t: 0, alive: true, hitT: 0 });
+				}
+			}
+			for (let i = birds.length - 1; i >= 0; i--) {
+				const b = birds[i];
+				b.t += dt;
+				b.hitT = Math.max(0, b.hitT - dt);
+				b.x += b.vx * dt;
+				b.y += b.vy * dt;
+				if (b.kind === 0) b.y += Math.sin(b.t * 5) * 30 * dt;
+				// カラスがパンダにぶつかる
+				if (b.alive && b.kind === 1 && Math.abs(b.x - pandaX) < 80 && Math.abs(b.y - (PANDA_Y + 10)) < 60 && stun <= 0) {
+					stun = 1.0;
+					b.vx = -b.vx; b.vy = -260;
+					se("ink", 0.6); shake = 0.3;
+					popText("カラスにじゃまされた！", fontC, 40, pandaX, PANDA_Y - 140, 0.9);
+				}
+				if (!b.alive && b.t > 0.8) birds.splice(i, 1);
+				else if (b.x < -160 || b.x > W + 160 || b.y > H + 120 || b.y < -200) birds.splice(i, 1);
+			}
+			// お金の飛び
+			for (let i = coins5.length - 1; i >= 0; i--) {
+				const c = coins5[i];
+				c.y -= COIN_SPEED * dt;
+				c.rot += dt * 16;
+				let gone = false;
+				// 箱に入った?(箱の上半分にとどいたら)
+				if (Math.abs(c.x - sbX) < SBOX_W / 2 - 10 && c.y < sbY + SBOX_H * 0.55 && c.y > sbY - 20) {
+					gone = true;
+					sIn++;
+					yen += COIN_YEN;
+					addScore(COIN_YEN);
+					boxPulse = 1;
+					if (sIn % 3 === 0) se("coin", 0.35);
+					if (yen >= nextMile) {
+						se("suzu", 0.5); stars(10, sbX, sbY);
+						popText(nextMile + "円！", nextMile % 500 === 0 ? fontY : fontW, nextMile % 500 === 0 ? 64 : 50, sbX, sbY + 140, 0.9);
+						if (nextMile % 500 === 0) confetti(24, sbX, sbY + 40);
+						nextMile += 100;
 					}
 				}
-				if (c.t > COIN_FLY + (c.miss ? 0.7 : 0.15)) coins.splice(i, 1);
+				// 鳥に当たる
+				for (let k = 0; !gone && k < birds.length; k++) {
+					const b = birds[k];
+					if (!b.alive) continue;
+					if (Math.abs(c.x - b.x) < (b.kind === 0 ? 52 : 50) && Math.abs(c.y - b.y) < (b.kind === 0 ? 34 : 44)) {
+						gone = true;
+						b.hitT = 0.12;
+						if (b.kind === 0) {
+							if (rand() < 0.15) popText("ポッポー", fontW, 30, b.x, b.y - 60, 0.5, -40);
+						} else {
+							b.hp--;
+							if (b.hp <= 0) {
+								b.alive = false; b.t = 0; b.vy = -420; b.vx *= 0.3;
+								se("hit", 0.5); stars(5, b.x, b.y);
+								popText("おいはらった！", fontY, 34, b.x, b.y - 60, 0.6);
+							}
+						}
+					}
+				}
+				if (gone || c.y < -40) coins5.splice(i, 1);
 			}
 		};
-		const tapSaisen = (): void => {
-			if (throwCool > 0) return;
-			throwCool = 0.3;
-			throwPose = 0.16;
-			coins.push({ tier: coinTier(), t: 0, done: false, miss: false, mx: 0 });
-			se("tap", 0.35);
+		const tapSaisen = (x: number): void => {
+			pandaTX = x;
 		};
 		const drawSaisen = (r: g.Renderer): void => {
 			drawImg(r, "saisen_bg", 0, 0);
-			// 鈴(ど真ん中でゆれる)
-			drawRot(r, "suzu", LANE_X, 196, Math.sin(phaseT * 18) * suzuSwing * 0.25, 1, 1, 0.5, 0);
-			// ねらうところ(お金が落ちる線)
-			r.save(); r.opacity(0.35 + Math.sin(phaseT * 8) * 0.1);
-			r.fillRect(LANE_X - 3, BOX_Y - 30, 6, 200, "#fff4a0");
+			// さいせん箱(上でふわふわ)。かげ
+			r.save(); r.opacity(0.18);
+			r.fillRect(sbX - SBOX_W / 2 + 20, sbY + SBOX_H + 26, SBOX_W - 40, 10, "#000000");
 			r.restore();
-			// さいせん箱
-			const bs = 0.9 * (1 + boxPulse * 0.06);
-			drawRot(r, "saisen_box", boxX, BOX_Y + 171 * 0.9, 0, bs, 1, 0.5, 1);
-			// パンダ(うしろ姿)とゾウ
-			drawImg(r, throwPose > 0 ? "panda_throw1" : "panda_throw0", 330, 450);
-			const jump = sCombo >= 3 ? Math.abs(Math.sin(phaseT * 8)) * 16 : 0;
-			drawImg(r, sCombo >= 3 ? "ele_joy" : "ele_idle", 1086, 532 - jump, 0.5, 0.5);
+			const bs = 0.65 * (1 + boxPulse * 0.05);
+			drawRot(r, "saisen_box", sbX, sbY + SBOX_H, Math.sin(sbPh * 2.3) * 0.05, bs, 1, 0.5, 1);
 			// お金
-			coins.forEach((c) => {
-				const id = "coin" + c.tier;
-				if (!c.miss) {
-					if (c.done) return;
-					const p = coinPos(c);
-					drawRot(r, id, p[0], p[1], c.t * 14, p[2] * (c.tier === 6 ? 0.8 : 1));
+			coins5.forEach((c) => drawRot(r, "coin1", c.x, c.y, c.rot, 0.62));
+			// 鳥
+			birds.forEach((b) => {
+				const fr = Math.floor(b.t * 8) % 2;
+				const a = b.hitT > 0 ? 0.6 : 1;
+				if (b.kind === 0) {
+					// ハトの絵は右向き。左へとぶ時は左右反転
+					const im = img("hato" + fr), k = 0.9 * (b.vx < 0 ? -1 : 1);
+					r.save();
+					if (a < 1) r.opacity(a);
+					r.transform([k, 0, 0, 0.9, b.x, b.y]);
+					r.drawImage(surf["hato" + fr], 0, 0, im.width, im.height, -im.width / 2, -im.height / 2);
+					r.restore();
 				} else {
-					const t = c.t - COIN_FLY;
-					drawRot(r, id, LANE_X + c.mx * t, BOX_Y + 30 - 300 * t + 1400 * t * t, c.t * 20, 0.55, 1 - t / 0.7);
+					const ang = b.alive ? Math.atan2(b.vy, b.vx) - Math.PI / 2 : b.t * 10;
+					drawRot(r, "karasu" + fr, b.x, b.y, ang, 0.85, b.alive ? a : 1 - b.t);
 				}
 			});
-			// つぎに投げるお金
-			if (phase === "play") {
-				r.save(); r.opacity(0.75);
-				r.fillRect(20, 600, 210, 100, "#3a1e2a");
-				r.restore();
-				drawRot(r, "coin" + coinTier(), 70, 650, 0, 1);
+			// パンダ(うしろ姿)
+			const py = 470 + (stun > 0 ? Math.sin(phaseT * 40) * 6 : 0);
+			drawImg(r, throwPose > 0 ? "panda_throw1" : "panda_throw0", pandaX - 180 * 0.7, py + 40, 0.7, 0.7);
+			if (stun > 0) {
+				for (let k = 0; k < 3; k++) {
+					const a = phaseT * 6 + k * 2.1;
+					drawRot(r, "star", pandaX + Math.cos(a) * 60, py + 70 + Math.sin(a) * 16, 0, 0.6);
+				}
 			}
 		};
-		const nextLabel = label(fontY, 30, 112, 612, "", "left", undefined, 4);
-		const nextLabel2 = label(fontW, 22, 112, 656, "つぎのお金", "left");
-		nextLabel2.hide();
-		nextLabel.hide();
+		const yenLabel = label(fontY, 34, 0, 0, "", "center", undefined, 8);
+		yenLabel.hide();
 
 		// ================================================================
 		// 4. 羽根つき
@@ -991,7 +1026,7 @@ export function main(param: GameMainParameterObject): void {
 		const inits = [initKingyo, (): void => {
 			placePrizes();
 		}, (): void => {
-			boxPh = rand() * 6;
+			sbPh = rand() * 6;
 		}, (): void => {
 			haneWait = 0.8; haneDir = 0; haneT = 1; dropX = -200; dropY = 900;
 		}, (): void => undefined];
@@ -1077,7 +1112,7 @@ export function main(param: GameMainParameterObject): void {
 			pop(centered(label(mf, 64, 860, 372, "× " + mult.toFixed(1), "center", resultE)), 2.0, 1.2);
 			pop(centered(label(fontW, 88, W / 2, 460, finalScore + "てん", "center", resultE)), 2.8, 1.2);
 			pop(centered(label(fontP, 46, W / 2, 580, "称号：" + titleOf(finalScore), "center", resultE)), 3.4);
-			const stat = "金魚 " + caught + "ひき　景品 " + getCount + "こ　おさいせん " + sIn + "まい　羽根つき さいだい " + maxRally + "回";
+			const stat = "金魚 " + caught + "ひき　景品 " + getCount + "こ　おさいせん " + yen + "円　羽根つき さいだい " + maxRally + "回";
 			pop(centered(label(fontC, 26, W / 2, 650, stat, "center", resultE)), 3.8);
 		};
 		const updateResult = (): void => {
@@ -1124,6 +1159,10 @@ export function main(param: GameMainParameterObject): void {
 		scene.onPointDownCapture.add((ev) => {
 			if (phase !== "play") return;
 			tapCb[stage](ev.point.x, ev.point.y);
+		});
+		// さいせんなげは、なぞってパンダを動かす
+		scene.onPointMoveCapture.add((ev) => {
+			if (phase === "play" && stage === 2) tapSaisen(ev.point.x + ev.startDelta.x);
 		});
 
 		// ======== 毎フレーム ========
@@ -1202,17 +1241,20 @@ export function main(param: GameMainParameterObject): void {
 				if (phase === "play" || phase === "tally") {
 					if (stage === 0) info = "金魚 " + caught + "ひき";
 					else if (stage === 1) info = "景品 " + getCount + "こ";
-					else if (stage === 2) info = sCombo + "回れんぞく";
+					else if (stage === 2) info = "おさいせん " + yen + "円";
 					else if (stage === 3) info = rally + "回つづいた";
 					else if (stage === 4) info = "倍率 ×" + kujiMult().toFixed(1);
 				}
 				setText(infoLabel, info);
-				const showNext = stage === 2 && phase === "play";
-				if (showNext) {
-					setText(nextLabel, COIN_NAME[coinTier()]);
-					nextLabel.show(); nextLabel2.show();
-				} else if (nextLabel.visible()) {
-					nextLabel.hide(); nextLabel2.hide();
+				const showYen = stage === 2 && (phase === "play" || phase === "tally");
+				if (showYen) {
+					setText(yenLabel, "おさいせん " + yen + "円");
+					yenLabel.x = sbX - yenLabel.width / 2;
+					yenLabel.y = sbY + SBOX_H + 34;
+					yenLabel.modified();
+					yenLabel.show();
+				} else if (yenLabel.visible()) {
+					yenLabel.hide();
 				}
 			}
 			view.modified();
