@@ -72,11 +72,11 @@
 		save(name, c);
 	};
 	// coin("coin0", 26, "#e8eef4", "#b8c4d0", "1", false, "#7a8a9a");
-	coin("coin1", 28, "#ffd860", "#d8a020", "5", true, "#8a5a10");
+	// coin("coin1", 28, "#ffd860", "#d8a020", "5", true, "#8a5a10");
 	// coin("coin2", 28, "#e89060", "#b86030", "10", false, "#6a2a10");
-	// coin("coin3", 28, "#f0f4f8", "#b8c4d0", "50", true, "#6a7a8a");
-	// coin("coin4", 30, "#f4f6fa", "#a8b4c4", "100", false, "#5a6a7a");
-	// coin("coin5", 32, "#ffe070", "#d0a020", "500", false, "#8a5a10");
+	coin("coin3", 28, "#f0f4f8", "#b8c4d0", "50", true, "#6a7a8a");
+	coin("coin4", 30, "#f4f6fa", "#a8b4c4", "100", false, "#5a6a7a");
+	coin("coin5", 32, "#ffe070", "#d0a020", "500", false, "#8a5a10");
 	// パンダのうしろ姿(右手をふりあげて投げる)
 	const throwPose = (name, up) => {
 		const [c, x] = mk(360, 330);

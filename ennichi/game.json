@@ -710,12 +710,6 @@
 				]
 			}
 		},
-		"coin1": {
-			"type": "image",
-			"path": "image/coin1.png",
-			"width": 64,
-			"height": 64
-		},
 		"panda_throw0": {
 			"type": "image",
 			"path": "image/panda_throw0.png",
@@ -763,6 +757,24 @@
 			"path": "image/karasu1.png",
 			"width": 150,
 			"height": 120
+		},
+		"coin3": {
+			"type": "image",
+			"path": "image/coin3.png",
+			"width": 64,
+			"height": 64
+		},
+		"coin4": {
+			"type": "image",
+			"path": "image/coin4.png",
+			"width": 68,
+			"height": 68
+		},
+		"coin5": {
+			"type": "image",
+			"path": "image/coin5.png",
+			"width": 72,
+			"height": 72
 		}
 	},
 	"environment": {

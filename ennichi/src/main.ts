@@ -16,7 +16,7 @@ interface StageDef { id: string; name: string; weight: number; how: string[]; }
 const STAGES: StageDef[] = [
 	{ id: "kingyo", name: "金魚すくい", weight: 15, how: ["タップでポイが横に止まる → もう一度タップで縦に止まってすくう！", "金魚がかたまっている所をねらえ！ 金色の金魚は300点"] },
 	{ id: "shateki", name: "射的", weight: 16, how: ["上下するゲージをタップで止めて弾の数を決めよう(15〜30発)", "動きまわる照準が景品にかさなった時にタップで発射！"] },
-	{ id: "saisen", name: "さいせんなげ", weight: 14, how: ["画面をなぞってパンダを動かそう。5円玉は自動で連写！", "ふわふわ動くさいせん箱に入った金額がスコア。ハトとカラスに注意"] },
+	{ id: "saisen", name: "さいせんなげ", weight: 14, how: ["画面をなぞってパンダを動かそう。お金は自動で連写！", "ふわふわ動くさいせん箱に入った金額がスコア。ハトとカラスに注意"] },
 	{ id: "hane", name: "羽根つき", weight: 15, how: ["羽根が輪にかさなった時にタップで打ち返そう", "失敗すると顔にすみでらくがき！ 続くほど速くなる"] },
 	{ id: "kuji", name: "おみくじ", weight: 12, how: ["ふき上がるおみくじをタップでつかもう(最後の3枚が有効)", "運勢で合計点に倍率がかかる！ 超大吉なら大逆転"] }
 ];
@@ -86,7 +86,7 @@ export function main(param: GameMainParameterObject): void {
 		"shateki_bg", "aim", "panda_gun", "flash",
 		"saisen_bg", "saisen_box", "hato0", "hato1", "karasu0", "karasu1",
 		"hane_bg", "hagoita", "hane", "ring", "ink_maru", "ink_batsu", "ink_hige",
-		"kuji_bg", "kuji_box", "coin1"
+		"kuji_bg", "kuji_box", "coin3", "coin4", "coin5"
 	];
 	Object.keys(PZ).forEach((k) => imageIds.push(PZ[k].id));
 	for (let i = 0; i < 9; i++) imageIds.push("kuji" + i);
@@ -615,14 +615,17 @@ export function main(param: GameMainParameterObject): void {
 		// ================================================================
 		// 3. さいせんなげ(縦シューティング)
 		// ================================================================
-		// パンダは画面の下。指でなぞった所へ動き、5円玉を自動で連写する。
+		// パンダは画面の下。指でなぞった所へ動き、お金(おもに50円玉)を自動で連写する。
 		// さいせん箱は上のほうでふわふわ動く。入った金額がそのままスコア。ハトとカラスがじゃまをする
-		const COIN_YEN = 5;
+		// 投げるお金: おもに50円、たまに100円、まれに500円
+		const COIN_YEN = [50, 100, 500];
+		const COIN_IMG = ["coin3", "coin4", "coin5"];
+		const COIN_RATE = [0.8, 0.17, 0.03];
 		const COIN_SPEED = 1100;
 		const FIRE_SEC = 1 / 15;
 		const PANDA_Y = 640; // パンダの手のあたり
 		const SBOX_W = 200, SBOX_H = 118; // 箱の大きさ(0.65倍)
-		interface Shot { x: number; y: number; rot: number; alive: boolean; }
+		interface Shot { x: number; y: number; rot: number; alive: boolean; kind: number; }
 		interface Bird { kind: number; x: number; y: number; vx: number; vy: number; hp: number; t: number; alive: boolean; hitT: number; }
 		const coins5: Shot[] = [];
 		const birds: Bird[] = [];
@@ -638,7 +641,7 @@ export function main(param: GameMainParameterObject): void {
 		let sbPh = 0;
 		let boxPulse = 0;
 		let birdAcc = 0;
-		let nextMile = 100;
+		let nextMile = 1000;
 		const updateSaisen = (): void => {
 			const t = phaseT;
 			// 箱: ゆっくり大きく+小さく速く、の重ねでふわふわ。後半ほど速い
@@ -656,7 +659,9 @@ export function main(param: GameMainParameterObject): void {
 				fireAcc += dt;
 				while (fireAcc >= FIRE_SEC) {
 					fireAcc -= FIRE_SEC;
-					coins5.push({ x: pandaX + 30 + (rand() - 0.5) * 14, y: PANDA_Y - 30, rot: rand() * 6, alive: true });
+					const rk = rand();
+					const kind = rk < COIN_RATE[0] ? 0 : rk < COIN_RATE[0] + COIN_RATE[1] ? 1 : 2;
+					coins5.push({ x: pandaX + 30 + (rand() - 0.5) * 14, y: PANDA_Y - 30, rot: rand() * 6, alive: true, kind });
 					throwPose = 0.05;
 				}
 			}
@@ -704,15 +709,20 @@ export function main(param: GameMainParameterObject): void {
 				if (Math.abs(c.x - sbX) < SBOX_W / 2 - 10 && c.y < sbY + SBOX_H * 0.55 && c.y > sbY - 20) {
 					gone = true;
 					sIn++;
-					yen += COIN_YEN;
-					addScore(COIN_YEN);
+					yen += COIN_YEN[c.kind];
+					addScore(COIN_YEN[c.kind]);
+					if (c.kind === 2) {
+						se("gold", 0.5);
+						popText("500円！", fontY, 40, sbX, sbY - 30, 0.6, -80);
+					}
 					boxPulse = 1;
 					if (sIn % 3 === 0) se("coin", 0.35);
 					if (yen >= nextMile) {
 						se("suzu", 0.5); stars(10, sbX, sbY);
-						popText(nextMile + "円！", nextMile % 500 === 0 ? fontY : fontW, nextMile % 500 === 0 ? 64 : 50, sbX, sbY + 140, 0.9);
-						if (nextMile % 500 === 0) confetti(24, sbX, sbY + 40);
-						nextMile += 100;
+						const big = nextMile % 5000 === 0;
+						popText(nextMile + "円！", big ? fontY : fontW, big ? 64 : 50, sbX, sbY + 140, 0.9);
+						if (big) confetti(24, sbX, sbY + 40);
+						nextMile += 1000;
 					}
 				}
 				// 鳥に当たる
@@ -749,7 +759,7 @@ export function main(param: GameMainParameterObject): void {
 			const bs = 0.65 * (1 + boxPulse * 0.05);
 			drawRot(r, "saisen_box", sbX, sbY + SBOX_H, Math.sin(sbPh * 2.3) * 0.05, bs, 1, 0.5, 1);
 			// お金
-			coins5.forEach((c) => drawRot(r, "coin1", c.x, c.y, c.rot, 0.62));
+			coins5.forEach((c) => drawRot(r, COIN_IMG[c.kind], c.x, c.y, c.rot, c.kind === 2 ? 0.7 : 0.6));
 			// 鳥
 			birds.forEach((b) => {
 				const fr = Math.floor(b.t * 8) % 2;
