@@ -356,26 +356,26 @@
 		"ele_hold": {
 			"type": "image",
 			"path": "image/ele_hold.png",
-			"width": 380,
-			"height": 380
+			"width": 404,
+			"height": 404
 		},
 		"ele_idle": {
 			"type": "image",
 			"path": "image/ele_idle.png",
-			"width": 380,
-			"height": 380
+			"width": 404,
+			"height": 404
 		},
 		"ele_joy": {
 			"type": "image",
 			"path": "image/ele_joy.png",
-			"width": 380,
-			"height": 380
+			"width": 404,
+			"height": 404
 		},
 		"ele_sad": {
 			"type": "image",
 			"path": "image/ele_sad.png",
-			"width": 380,
-			"height": 380
+			"width": 404,
+			"height": 404
 		},
 		"fish_black": {
 			"type": "image",
@@ -500,8 +500,8 @@
 		"kuji_box": {
 			"type": "image",
 			"path": "image/kuji_box.png",
-			"width": 260,
-			"height": 300
+			"width": 284,
+			"height": 324
 		},
 		"logo": {
 			"type": "image",
@@ -512,8 +512,8 @@
 		"panda_focus": {
 			"type": "image",
 			"path": "image/panda_focus.png",
-			"width": 300,
-			"height": 380
+			"width": 324,
+			"height": 404
 		},
 		"panda_gun": {
 			"type": "image",
@@ -524,20 +524,20 @@
 		"panda_idle": {
 			"type": "image",
 			"path": "image/panda_idle.png",
-			"width": 300,
-			"height": 380
+			"width": 324,
+			"height": 404
 		},
 		"panda_joy": {
 			"type": "image",
 			"path": "image/panda_joy.png",
-			"width": 300,
-			"height": 380
+			"width": 324,
+			"height": 404
 		},
 		"panda_sad": {
 			"type": "image",
 			"path": "image/panda_sad.png",
-			"width": 300,
-			"height": 380
+			"width": 324,
+			"height": 404
 		},
 		"poi": {
 			"type": "image",
@@ -554,56 +554,56 @@
 		"pz_ame": {
 			"type": "image",
 			"path": "image/pz_ame.png",
-			"width": 80,
-			"height": 90
+			"width": 104,
+			"height": 114
 		},
 		"pz_bear": {
 			"type": "image",
 			"path": "image/pz_bear.png",
-			"width": 170,
-			"height": 190
+			"width": 194,
+			"height": 214
 		},
 		"pz_caramel": {
 			"type": "image",
 			"path": "image/pz_caramel.png",
-			"width": 74,
-			"height": 84
+			"width": 98,
+			"height": 108
 		},
 		"pz_daruma": {
 			"type": "image",
 			"path": "image/pz_daruma.png",
-			"width": 110,
-			"height": 120
+			"width": 134,
+			"height": 144
 		},
 		"pz_game": {
 			"type": "image",
 			"path": "image/pz_game.png",
-			"width": 170,
-			"height": 140
+			"width": 194,
+			"height": 164
 		},
 		"pz_kin": {
 			"type": "image",
 			"path": "image/pz_kin.png",
-			"width": 140,
-			"height": 170
+			"width": 164,
+			"height": 194
 		},
 		"pz_kokeshi": {
 			"type": "image",
 			"path": "image/pz_kokeshi.png",
-			"width": 70,
-			"height": 130
+			"width": 94,
+			"height": 154
 		},
 		"pz_ramune": {
 			"type": "image",
 			"path": "image/pz_ramune.png",
-			"width": 54,
-			"height": 110
+			"width": 78,
+			"height": 134
 		},
 		"pz_robot": {
 			"type": "image",
 			"path": "image/pz_robot.png",
-			"width": 96,
-			"height": 130
+			"width": 120,
+			"height": 154
 		},
 		"rays": {
 			"type": "image",
@@ -647,14 +647,14 @@
 		"hane_bg": {
 			"type": "image",
 			"path": "image/hane_bg.jpg",
-			"width": 1280,
-			"height": 720
+			"width": 1312,
+			"height": 738
 		},
 		"keidai_bg": {
 			"type": "image",
 			"path": "image/keidai_bg.jpg",
-			"width": 1280,
-			"height": 720
+			"width": 1312,
+			"height": 738
 		},
 		"kingyo_bg": {
 			"type": "image",
@@ -665,8 +665,8 @@
 		"kuji_bg": {
 			"type": "image",
 			"path": "image/kuji_bg.jpg",
-			"width": 1280,
-			"height": 720
+			"width": 1312,
+			"height": 738
 		},
 		"shateki_bg": {
 			"type": "image",
@@ -713,26 +713,26 @@
 		"panda_throw0": {
 			"type": "image",
 			"path": "image/panda_throw0.png",
-			"width": 360,
-			"height": 330
+			"width": 384,
+			"height": 354
 		},
 		"panda_throw1": {
 			"type": "image",
 			"path": "image/panda_throw1.png",
-			"width": 360,
-			"height": 330
+			"width": 384,
+			"height": 354
 		},
 		"saisen_bg": {
 			"type": "image",
 			"path": "image/saisen_bg.jpg",
-			"width": 1280,
-			"height": 720
+			"width": 1312,
+			"height": 738
 		},
 		"saisen_box": {
 			"type": "image",
 			"path": "image/saisen_box.png",
-			"width": 320,
-			"height": 190
+			"width": 344,
+			"height": 214
 		},
 		"hato0": {
 			"type": "image",
@@ -775,6 +775,138 @@
 			"path": "image/coin5.png",
 			"width": 72,
 			"height": 72
+		},
+		"ele_hold_sil": {
+			"type": "image",
+			"path": "image/ele_hold_sil.png",
+			"width": 404,
+			"height": 404
+		},
+		"ele_idle_sil": {
+			"type": "image",
+			"path": "image/ele_idle_sil.png",
+			"width": 404,
+			"height": 404
+		},
+		"ele_joy_sil": {
+			"type": "image",
+			"path": "image/ele_joy_sil.png",
+			"width": 404,
+			"height": 404
+		},
+		"ele_sad_sil": {
+			"type": "image",
+			"path": "image/ele_sad_sil.png",
+			"width": 404,
+			"height": 404
+		},
+		"kuji_box_sil": {
+			"type": "image",
+			"path": "image/kuji_box_sil.png",
+			"width": 284,
+			"height": 324
+		},
+		"panda_focus_sil": {
+			"type": "image",
+			"path": "image/panda_focus_sil.png",
+			"width": 324,
+			"height": 404
+		},
+		"panda_idle_sil": {
+			"type": "image",
+			"path": "image/panda_idle_sil.png",
+			"width": 324,
+			"height": 404
+		},
+		"panda_joy_sil": {
+			"type": "image",
+			"path": "image/panda_joy_sil.png",
+			"width": 324,
+			"height": 404
+		},
+		"panda_sad_sil": {
+			"type": "image",
+			"path": "image/panda_sad_sil.png",
+			"width": 324,
+			"height": 404
+		},
+		"panda_throw0_sil": {
+			"type": "image",
+			"path": "image/panda_throw0_sil.png",
+			"width": 384,
+			"height": 354
+		},
+		"panda_throw1_sil": {
+			"type": "image",
+			"path": "image/panda_throw1_sil.png",
+			"width": 384,
+			"height": 354
+		},
+		"pz_ame_sil": {
+			"type": "image",
+			"path": "image/pz_ame_sil.png",
+			"width": 104,
+			"height": 114
+		},
+		"pz_bear_sil": {
+			"type": "image",
+			"path": "image/pz_bear_sil.png",
+			"width": 194,
+			"height": 214
+		},
+		"pz_caramel_sil": {
+			"type": "image",
+			"path": "image/pz_caramel_sil.png",
+			"width": 98,
+			"height": 108
+		},
+		"pz_daruma_sil": {
+			"type": "image",
+			"path": "image/pz_daruma_sil.png",
+			"width": 134,
+			"height": 144
+		},
+		"pz_game_sil": {
+			"type": "image",
+			"path": "image/pz_game_sil.png",
+			"width": 194,
+			"height": 164
+		},
+		"pz_kin_sil": {
+			"type": "image",
+			"path": "image/pz_kin_sil.png",
+			"width": 164,
+			"height": 194
+		},
+		"pz_kokeshi_sil": {
+			"type": "image",
+			"path": "image/pz_kokeshi_sil.png",
+			"width": 94,
+			"height": 154
+		},
+		"pz_ramune_sil": {
+			"type": "image",
+			"path": "image/pz_ramune_sil.png",
+			"width": 78,
+			"height": 134
+		},
+		"pz_robot_sil": {
+			"type": "image",
+			"path": "image/pz_robot_sil.png",
+			"width": 120,
+			"height": 154
+		},
+		"saisen_box_sil": {
+			"type": "image",
+			"path": "image/saisen_box_sil.png",
+			"width": 344,
+			"height": 214
+		},
+		"shadow": {
+			"type": "image",
+			"path": "image/shadow.png",
+			"width": 200,
+			"height": 56
 		}
 	},
 	"environment": {

@@ -6,7 +6,9 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(HERE, "..", "image")
-KEEP = ("glow",)  # なめらかなグラデーションは色をへらすと縞になる
+KEEP = ("glow",)
+# カメラで少しずらす背景は、ふちが見えないように少し大きくしておく(毎フレーム拡大して描くと重いので)
+PARALLAX_BG = ("saisen_bg", "hane_bg", "kuji_bg", "keidai_bg")  # なめらかなグラデーションは色をへらすと縞になる
 before = after = 0
 for f in sorted(glob.glob(os.path.join(IMG, "*.png"))):
     name = os.path.basename(f)[:-4]
@@ -17,6 +19,8 @@ for f in sorted(glob.glob(os.path.join(IMG, "*.png"))):
         continue
     if name.endswith("_bg"):
         jp = f[:-4] + ".jpg"
+        if name in PARALLAX_BG and im.width == 1280:
+            im = im.resize((1312, 738), Image.LANCZOS)
         im.convert("RGB").save(jp, quality=84, optimize=True, progressive=False)
         os.remove(f)
         after += os.path.getsize(jp)

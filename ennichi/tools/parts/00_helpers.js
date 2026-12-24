@@ -28,78 +28,83 @@
 	const eyes = (x, cx, cy, gap, r) => [-1, 1].forEach((s) => { ell(x, cx + s * gap, cy, r, r * 1.25, OL); ell(x, cx + s * gap - r * 0.3, cy - r * 0.45, r * 0.42, r * 0.42, "#ffffff"); });
 	const cheeks = (x, cx, cy, gap, r) => [-1, 1].forEach((s) => ell(x, cx + s * gap, cy, r, r * 0.6, "rgba(255,110,150,0.6)"));
 
-	// ======== ぬいぐるみの描き方(ふちが毛羽立つ・フェルトのつぶつぶ・ぬい目・やわらかい影) ========
+	// ======== イラストの描き方(太い輪郭線・ベタ塗り・くっきりした影1段) ========
+	// 書き割り(厚紙の立て看板)にする前提なので、グラデーションや質感は入れない
+	const BLK0 = "#2e2a36";
 	const shadeC = (hex, f) => {
 		const n = parseInt(hex.slice(1), 16);
 		const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)))));
 		return "rgb(" + ch.join(",") + ")";
 	};
-	let pseed = 1;
-	const prnd = () => { pseed = (pseed * 16807) % 2147483647; return (pseed - 1) / 2147483646; };
-	// o: { rot, seam(ぬい目), fuzz(毛羽立ち, 既定 true), shadow(影, 既定 true), flat(つぶつぶなし) }
+	// o: { rot, shadow(影, 既定 true), line(輪郭線, 既定 true), lw(線の太さ) }。seam/fuzz/flat は昔のなごりで無視する
 	const plush = (x, cx, cy, rx, ry, col, o) => {
 		o = o || {};
-		pseed = Math.floor(cx * 31 + cy * 17 + rx * 7) + 1;
 		x.save(); x.translate(cx, cy); x.rotate(o.rot || 0);
-		const fuzz = o.fuzz !== false;
-		// 毛羽立ち(ふちの外に短い毛)
-		if (fuzz) {
-			const n = Math.floor((rx + ry) * 2.2);
-			x.lineCap = "round";
-			for (let k = 0; k < n; k++) {
-				const a = k / n * Math.PI * 2 + prnd() * 0.05;
-				const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
-				const nl = Math.hypot(Math.cos(a) * ry, Math.sin(a) * rx) || 1;
-				const nx = Math.cos(a) * ry / nl, ny = Math.sin(a) * rx / nl;
-				const len = 1.5 + prnd() * Math.min(3.5, (rx + ry) * 0.03);
-				x.strokeStyle = k % 4 === 0 ? shadeC(col, -0.14) : shadeC(col, -0.04);
-				x.lineWidth = 2.4 + prnd() * 1.6;
-				x.beginPath(); x.moveTo(ex - nx * 2, ey - ny * 2); x.lineTo(ex + nx * len + (prnd() - 0.5) * 3, ey + ny * len + (prnd() - 0.5) * 3); x.stroke();
-			}
-		}
-		// 本体(やわらかい影つき、左上が明るい)
-		if (o.shadow !== false) { x.shadowColor = "rgba(80,40,50,0.32)"; x.shadowBlur = Math.max(6, (rx + ry) * 0.08); x.shadowOffsetY = Math.max(2, ry * 0.05); }
-		const g = x.createRadialGradient(-rx * 0.3, -ry * 0.35, Math.min(rx, ry) * 0.1, 0, 0, Math.max(rx, ry) * 1.05);
-		g.addColorStop(0, shadeC(col, 0.32)); g.addColorStop(0.55, col); g.addColorStop(1, shadeC(col, -0.2));
-		x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.fillStyle = g; x.fill();
-		x.shadowColor = "rgba(0,0,0,0)"; x.shadowBlur = 0; x.shadowOffsetY = 0;
-		// フェルトのつぶつぶ
-		if (!o.flat) {
-			x.save(); x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.clip();
-			const m = Math.floor(rx * ry / 18);
-			for (let k = 0; k < m; k++) {
-				const px = (prnd() * 2 - 1) * rx, py = (prnd() * 2 - 1) * ry;
-				x.fillStyle = prnd() < 0.5 ? "rgba(255,255,255,0.16)" : "rgba(90,50,40,0.07)";
-				x.beginPath(); x.arc(px, py, 0.8 + prnd() * 1.3, 0, Math.PI * 2); x.fill();
-			}
+		x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+		const shadow = o.shadow !== false && rx > 10 && ry > 10;
+		x.fillStyle = shadow ? shadeC(col, col === BLK0 ? 0.14 : -0.16) : col; x.fill();
+		if (shadow) {
+			// 右下に三日月形の影が残るように、左上へずらしたベタ塗りを重ねる
+			x.save(); x.clip();
+			x.beginPath(); x.ellipse(-rx * 0.1, -ry * 0.14, rx * 0.97, ry * 0.95, 0, 0, Math.PI * 2);
+			x.fillStyle = col; x.fill();
 			x.restore();
 		}
-		// ぬい目
-		if (o.seam) {
-			x.setLineDash([6, 5]); x.lineWidth = 2; x.strokeStyle = shadeC(col, -0.35);
-			x.beginPath(); x.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, Math.PI * 1.05, Math.PI * 1.95); x.stroke();
-			x.setLineDash([]);
+		if (o.line !== false) {
+			x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+			x.lineWidth = o.lw || Math.max(3, Math.min(6.5, (rx + ry) * 0.045)); x.strokeStyle = OL; x.stroke();
 		}
 		x.restore();
 	};
-	// 手足(はしが丸い棒)をぬいぐるみで描く
+	// 手足(はしが丸い棒)
 	const plushLimb = (x, x1, y1, x2, y2, w, col, o) => {
 		const len = Math.hypot(x2 - x1, y2 - y1);
 		plush(x, (x1 + x2) / 2, (y1 + y2) / 2, len / 2 + w / 2, w / 2, col, Object.assign({ rot: Math.atan2(y2 - y1, x2 - x1) }, o || {}));
 	};
-	// ビーズの目
+	// 目(黒目に白い光を1つ)
 	const bead = (x, cx, cy, r) => {
-		ell(x, cx, cy + r * 0.15, r * 1.08, r * 1.1, "rgba(60,30,40,0.25)");
-		const g = x.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
-		g.addColorStop(0, "#6a5060"); g.addColorStop(1, "#1a0e16");
-		x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = g; x.fill();
-		ell(x, cx - r * 0.35, cy - r * 0.4, r * 0.32, r * 0.26, "rgba(255,255,255,0.95)");
-		ell(x, cx + r * 0.35, cy + r * 0.38, r * 0.12, r * 0.12, "rgba(255,255,255,0.6)");
+		ell(x, cx, cy, r, r * 1.15, OL);
+		ell(x, cx - r * 0.3, cy - r * 0.4, r * 0.36, r * 0.36, "#ffffff");
 	};
-	// 刺しゅう糸の線
+	// 線
 	const thread = (x, fn, col, w) => {
-		x.save(); x.strokeStyle = col || "#5a2a3a"; x.lineWidth = w || 3.5; x.lineCap = "round"; x.lineJoin = "round";
+		x.save(); x.strokeStyle = col || OL; x.lineWidth = (w || 3.5) * 1.15; x.lineCap = "round"; x.lineJoin = "round";
 		x.beginPath(); fn(); x.stroke(); x.restore();
 	};
-	// フェルトのほっぺ
-	const feltCheek = (x, cx, cy, r) => plush(x, cx, cy, r, r * 0.7, "#ffa8c0", { fuzz: false, shadow: false });
+	// ほっぺ(線なしのベタ)
+	const feltCheek = (x, cx, cy, r) => plush(x, cx, cy, r, r * 0.62, "#ff9ab4", { line: false, shadow: false });
+	// 書き割りにする: 白いふち + 外がわに輪郭線。ふちの形(シルエット)は name + "_sil" にも書き出す(板の厚みを描くのに使う)
+	const cutout = (name, c, R) => {
+		R = R || 7;
+		const dil = (r, col) => {
+			const [d, dx] = mk(c.width, c.height);
+			for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; dx.drawImage(c, Math.cos(a) * r, Math.sin(a) * r); }
+			dx.globalCompositeOperation = "source-in"; dx.fillStyle = col; dx.fillRect(0, 0, c.width, c.height);
+			return d;
+		};
+		const [o, ox] = mk(c.width, c.height);
+		ox.drawImage(dil(R + 3.5, OL), 0, 0); ox.drawImage(dil(R, "#ffffff"), 0, 0); ox.drawImage(c, 0, 0);
+		save(name, o);
+		// 板の裏と厚み: ダンボール(クラフト色に、中の波のすじ・ふちの濃い線)
+		const back = dil(R + 3.5, "#c99a62"), bx = back.getContext("2d");
+		bx.globalCompositeOperation = "source-atop";
+		for (let px = 0; px < c.width; px += 7) {
+			bx.fillStyle = "rgba(120,80,40,0.22)"; bx.fillRect(px, 0, 2.5, c.height);
+			bx.fillStyle = "rgba(255,235,200,0.18)"; bx.fillRect(px + 3.5, 0, 1.5, c.height);
+		}
+		// 波のすじ(断面)を少し
+		bx.strokeStyle = "rgba(110,70,35,0.25)"; bx.lineWidth = 2;
+		for (let py = 18; py < c.height; py += 46) {
+			bx.beginPath();
+			for (let px = 0; px <= c.width; px += 4) bx.lineTo(px, py + Math.sin(px / 7 * Math.PI) * 3);
+			bx.stroke();
+		}
+		// ふち
+		const rim = dil(R + 3.5, "#7a5230"), [o2, o2x] = mk(c.width, c.height);
+		o2x.drawImage(rim, 0, 0);
+		const inner = dil(R + 0.5, "#000");
+		const [b2, b2x] = mk(c.width, c.height);
+		b2x.drawImage(back, 0, 0); b2x.globalCompositeOperation = "destination-in"; b2x.drawImage(inner, 0, 0);
+		o2x.drawImage(b2, 0, 0);
+		save(name + "_sil", o2);
+	};

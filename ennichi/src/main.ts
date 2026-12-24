@@ -62,6 +62,7 @@ interface Part {
 interface Pop { l: g.Label; life: number; vy: number; scale: number; }
 interface Prize {
 	def: PrizeDef; x: number; shelf: number; hp: number; shake: number; fall: number; gone: boolean; respawn: number; key: string;
+	rise: number;
 }
 interface Card { kind: number; x: number; y: number; vx: number; vy: number; rot: number; spin: number; alive: boolean; }
 interface Fx { kind: string; x: number; y: number; t: number; max: number; s: number; }
@@ -79,6 +80,11 @@ class View extends g.E {
 }
 
 export function main(param: GameMainParameterObject): void {
+	// 書き割り(厚紙の板)にした絵。name + "_sil" に板の厚みのシルエットがある
+	const CARD_IDS = [
+		"panda_idle", "panda_joy", "panda_sad", "panda_focus", "panda_throw0", "panda_throw1", "ele_idle", "ele_joy", "ele_hold", "ele_sad",
+		"pz_ame", "pz_caramel", "pz_ramune", "pz_daruma", "pz_kokeshi", "pz_robot", "pz_bear", "pz_game", "pz_kin", "saisen_box", "kuji_box"
+	];
 	const imageIds = [
 		"keidai_bg", "logo", "chochin_on", "chochin_off", "glow", "rays", "star",
 		"panda_idle", "panda_joy", "panda_sad", "panda_focus", "panda_throw0", "panda_throw1", "ele_idle", "ele_joy", "ele_hold", "ele_sad",
@@ -86,9 +92,10 @@ export function main(param: GameMainParameterObject): void {
 		"shateki_bg", "aim", "panda_gun", "flash",
 		"saisen_bg", "saisen_box", "hato0", "hato1", "karasu0", "karasu1",
 		"hane_bg", "hagoita", "hane", "ring", "ink_maru", "ink_batsu", "ink_hige",
-		"kuji_bg", "kuji_box", "coin3", "coin4", "coin5"
+		"kuji_bg", "kuji_box", "coin3", "coin4", "coin5", "shadow"
 	];
 	Object.keys(PZ).forEach((k) => imageIds.push(PZ[k].id));
+	CARD_IDS.forEach((id) => imageIds.push(id + "_sil"));
 	for (let i = 0; i < 9; i++) imageIds.push("kuji" + i);
 	const seIds = [
 		"tap", "lock", "scoop", "catch", "gold", "gauge", "gaugemax", "shot", "hit", "fall", "get", "place", "perfect", "good",
@@ -132,6 +139,11 @@ export function main(param: GameMainParameterObject): void {
 		let mult = 1;
 		let finalScore = 0;
 		let shake = 0;
+		// ======== 書き割りの立体演出 ========
+		// clock: 通しの経過秒。カメラ(camX, camY)がゆっくりただよい、背景と手前の板がずれて奥行きが出る
+		let clock = 0;
+		let camX = 0;
+		let camY = 0;
 		let flash = 0;
 		let flashCol = "#ffffff";
 		const parts: Part[] = [];
@@ -185,12 +197,88 @@ export function main(param: GameMainParameterObject): void {
 		// ======== 描画の道具 ========
 		const drawImg = (r: g.Renderer, id: string, x: number, y: number, sx = 1, sy = 1, alpha = 1): void => {
 			const a = img(id);
+			if (id.slice(-3) === "_bg") {
+				// 背景は奥の板。画面より少し大きい絵を、カメラと逆にずらす(拡大すると重いので、ずらすのは整数の画素だけ)
+				const mx = (a.width - W) / 2, my = (a.height - H) / 2, par = bgParallax();
+				x -= mx + Math.round(Math.max(-mx, Math.min(mx, camX * par)));
+				y -= my + Math.round(Math.max(-my, Math.min(my, camY * par)));
+			}
 			r.save();
 			if (alpha < 1) r.opacity(Math.max(0, alpha));
 			r.transform([sx, 0, 0, sy, x, y]);
 			r.drawImage(surf[id], 0, 0, a.width, a.height, 0, 0);
 			r.restore();
 		};
+		// 書き割りの板を描く。(fx, fy) は板の足もと(絵の下のまん中)。
+		// yaw: 板の左右の向き(たてじくで回す)、pop: 0 で寝ている〜1 で立っている、gy: 影を足もとから上げる量
+		const CUTP = 12;
+		const drawCard = (
+			r: g.Renderer, id: string, fx: number, fy: number, s: number, yaw = 0, pop = 1, alpha = 1, rot = 0, gy = 0
+		): void => {
+			if (pop > -0.03 && pop < 0.03) return; // 寝ている板は見えない
+			const a = img(id), w = a.width, h = a.height - CUTP;
+			// 板が裏返ったら(横を向きすぎた・手前に倒れた)ダンボールの裏が見える
+			const backSide = Math.cos(yaw) < 0 || pop < 0;
+			let kx = Math.cos(yaw) * s, ky = (pop < 0 ? Math.min(-0.02, pop) : Math.max(0.02, pop)) * s;
+			// ほとんど正面・立っているときは拡大なしで描く(拡大・縮小して描くと重い)。ゆれは厚みのずれで見せる
+			if (Math.abs(kx - s) < 0.025 * s) kx = s;
+			if (Math.abs(ky - s) < 0.01) ky = s;
+			if (kx === 1 && ky === 1 && !rot) {
+				fx = Math.round(fx); fy = Math.round(fy);
+			}
+			r.save();
+			if (alpha < 1) r.opacity(Math.max(0, alpha));
+			// 地面の影
+			const sw = (w - CUTP * 2) * s / 200 * (0.7 + 0.3 * Math.abs(Math.cos(yaw)));
+			r.save(); r.transform([sw, 0, 0, sw * 0.8, fx - 100 * sw, fy - gy * s - 22 * sw * 0.8]);
+			r.drawImage(surf.shadow, 0, 0, 200, 56, 0, 0);
+			r.restore();
+			const c = Math.cos(rot), si = Math.sin(rot);
+			r.transform([c, si, -si, c, fx, fy]);
+			// 板の厚み: 板が回ると横に、寝ると上にずれて見える
+			const sil = surf[id + "_sil"];
+			if (backSide && sil) {
+				r.transform([kx, 0, 0, ky, 0, 0]);
+				r.drawImage(sil, 0, 0, w, a.height, -w / 2, -h);
+				r.restore();
+				return;
+			}
+			if (sil) {
+				const tx = Math.round(-Math.sin(yaw) * 9 * s), ty = Math.round(-(1 - Math.min(1, pop)) * 10 * s - 1.5 * s);
+				r.save(); r.transform([kx, 0, 0, ky, tx, ty]);
+				r.drawImage(sil, 0, 0, w, a.height, -w / 2, -h);
+				r.restore();
+			}
+			r.transform([kx, 0, 0, ky, 0, 0]);
+			r.drawImage(surf[id], 0, 0, w, a.height, -w / 2, -h);
+			r.restore();
+		};
+		// 板が立ち上がる動き(0→1、少し行きすぎてもどる)
+		const popUp = (t: number): number => {
+			if (t <= 0) return 0;
+			if (t >= 1) return 1;
+			const k = t - 1;
+			return 1 + 2.7 * k * k * k + 1.7 * k * k;
+		};
+		// ステージの始まりに板を順番に立てる。delay 秒おくれて 0.35 秒で立つ
+		const cardPop = (delay: number): number => {
+			if (phase === "intro" || phase === "howto" || phase === "result") return popUp((phaseT - 0.2 - delay) / 0.35);
+			return 1;
+		};
+		// ステージの始まりに、うしろ向き(ダンボールの裏)からくるっと回って前を向く。たすぶんの向きを返す
+		const flipIn = (delay: number): number => {
+			if (phase !== "intro" && phase !== "howto" && phase !== "result") return 0;
+			// 板が立ち上がった(cardPop と同じ delay で 0.35 秒)あとに回る
+			const t = Math.max(0, Math.min(1, (phaseT - 0.55 - delay) / 0.5));
+			return Math.PI * Math.pow(1 - t, 3);
+		};
+		// いまの背景のずれ方(金魚の水そう・射的の棚は絵と遊ぶ物がくっついているので動かさない)
+		const bgParallax = (): number => {
+			if (phase === "intro" || phase === "result") return 1;
+			return [0, 0, 1, 1, 0.4][stage];
+		};
+		// キャラの板がゆらゆらする向き
+		const sway = (seed: number, amp = 0.16): number => Math.sin(clock * 1.3 + seed) * amp;
 		// まん中を (cx, cy) にして、回して大きさを変えて描く
 		const drawRot = (
 			r: g.Renderer, id: string, cx: number, cy: number, ang: number, s: number, alpha = 1, ax = 0.5, ay = 0.5
@@ -446,7 +534,7 @@ export function main(param: GameMainParameterObject): void {
 					const key = prizeKeyAt(sh, i);
 					const def = PZ[key];
 					const px = 190 + (i + 0.5) * (900 / n);
-					prizes.push({ def, x: px, shelf: sh, hp: def.hp, shake: 0, fall: -1, gone: false, respawn: 0, key });
+					prizes.push({ def, x: px, shelf: sh, hp: def.hp, shake: 0, fall: -1, gone: false, respawn: 0, key, rise: 1 });
 				}
 			});
 		};
@@ -529,6 +617,7 @@ export function main(param: GameMainParameterObject): void {
 			}
 			prizes.forEach((p) => {
 				p.shake = Math.max(0, p.shake - dt);
+				p.rise = Math.min(1, p.rise + dt / 0.35);
 				if (p.fall >= 0 && !p.gone) {
 					p.fall += dt;
 					if (p.fall > 0.7) {
@@ -537,7 +626,7 @@ export function main(param: GameMainParameterObject): void {
 				} else if (p.gone) {
 					p.respawn -= dt;
 					if (p.respawn <= 0) {
-						p.gone = false; p.fall = -1; p.hp = p.def.hp; p.shake = 0.3;
+						p.gone = false; p.fall = -1; p.hp = p.def.hp; p.shake = 0.3; p.rise = 0;
 					}
 				}
 			});
@@ -563,11 +652,15 @@ export function main(param: GameMainParameterObject): void {
 				const by = SHELF_Y[p.shelf];
 				const sh = p.shake > 0 ? Math.sin(p.shake * 60) * p.shake * 0.4 : 0;
 				if (p.fall >= 0) {
-					const t = p.fall;
-					drawRot(r, p.def.id, p.x + t * 40, by - p.def.h / 2 - 60 * t + 500 * t * t, t * 4, 1, 1 - t, 0.5, 0.5);
+					// 当たった板は、手前へパタンと倒れてダンボールの裏が見える
+					const t = p.fall / 0.7;
+					const pop = Math.cos(Math.min(1, t * 1.5) * Math.PI);
+					drawCard(r, p.def.id, p.x, by, 1, Math.sin(t * 9) * 0.3 * (1 - t), pop, 1 - Math.max(0, t - 0.6) / 0.4);
 				} else {
 					if (p.def.pts >= 2000) glowAt(r, p.x, by - p.def.h / 2, 0.6, 0.5 + Math.sin(phaseT * 5) * 0.2);
-					drawRot(r, p.def.id, p.x, by, sh, 1, 1, 0.5, 1);
+					// 弾が当たるとねじれてゆれる
+					const pop = Math.min(popUp(p.rise), cardPop(0.1 + (p.x / W) * 0.3 + p.shelf * 0.1));
+					drawCard(r, p.def.id, p.x, by, 1, sh * 2.2 + sway(p.x, 0.05), pop);
 					// のこりの体力
 					if (p.hp < p.def.hp) {
 						const w = 60;
@@ -761,7 +854,7 @@ export function main(param: GameMainParameterObject): void {
 			r.fillRect(sbX - SBOX_W / 2 + 20, sbY + SBOX_H + 26, SBOX_W - 40, 10, "#000000");
 			r.restore();
 			const bs = 0.65 * (1 + boxPulse * 0.05);
-			drawRot(r, "saisen_box", sbX, sbY + SBOX_H, Math.sin(sbPh * 2.3) * 0.05, bs, 1, 0.5, 1);
+			drawCard(r, "saisen_box", sbX, sbY + SBOX_H, bs * cardPop(0.2), Math.sin(sbPh * 1.3) * 0.35, 1, 1, Math.sin(sbPh * 2.3) * 0.05);
 			// お金
 			coins5.forEach((c) => drawRot(r, COIN_IMG[c.kind], c.x, c.y, c.rot, c.kind === 2 ? 0.7 : 0.6));
 			// 鳥
@@ -783,7 +876,10 @@ export function main(param: GameMainParameterObject): void {
 			});
 			// パンダ(うしろ姿)
 			const py = 470 + (stun > 0 ? Math.sin(phaseT * 40) * 6 : 0);
-			drawImg(r, throwPose > 0 ? "panda_throw1" : "panda_throw0", pandaX - 180 * 0.7, py + 40, 0.7, 0.7);
+			// 動くと板が向きを変える
+			const turn = Math.max(-0.7, Math.min(0.7, (pandaTX - pandaX) / 260));
+			const pid = throwPose > 0 ? "panda_throw1" : "panda_throw0";
+			drawCard(r, pid, pandaX, py + 40 + 330 * 0.7, 0.7, turn + sway(1, 0.06) + flipIn(0.35), cardPop(0.35));
 			if (stun > 0) {
 				for (let k = 0; k < 3; k++) {
 					const a = phaseT * 6 + k * 2.1;
@@ -942,19 +1038,21 @@ export function main(param: GameMainParameterObject): void {
 		const drawHane = (r: g.Renderer): void => {
 			drawImg(r, "hane_bg", 0, 0);
 			// ゾウ(右)
-			drawImg(r, "ele_hold", 800, 300);
+			const cx2 = camX * 0.3;
+			drawCard(r, "ele_hold", 990 + cx2, 680, 1, sway(3, 0.12) - eleSwing * 0.25 + flipIn(0.3), cardPop(0.3), 1, 0, 36);
 			const ea = -0.5 + eleSwing * 0.9;
-			drawRot(r, "hagoita", 932, 448, ea, 0.95, 1, 0.5, 0.95);
+			drawRot(r, "hagoita", 932 + cx2, 448, ea, 0.95, 1, 0.5, 0.95);
 			// パンダ(左)
 			const ink = inks.length;
-			drawImg(r, ink >= 3 ? "panda_sad" : "panda_focus", 80, 300);
+			// パンダの板はゆらさない(顔のらくがきがずれないように)
+			drawCard(r, ink >= 3 ? "panda_sad" : "panda_focus", 230 + cx2, 680, 1, swing * 0.2, cardPop(0.4), 1, 0, 36);
 			// すみのらくがき(顔のまん中 230, 410)
 			inks.forEach((q) => {
 				const id = q[0] === 0 ? "ink_maru" : q[0] === 1 ? "ink_batsu" : "ink_hige";
-				drawRot(r, id, 230 + q[1], 410 + q[2], 0, q[0] === 2 ? 0.8 : 0.7, 0.9);
+				drawRot(r, id, 230 + cx2 + q[1] * Math.cos(swing * 0.2), 410 + q[2], 0, q[0] === 2 ? 0.8 : 0.7, 0.9);
 			});
 			const pa = 0.4 - swing * 1.3;
-			drawRot(r, "hagoita", 372, 492, pa, 1, 1, 0.5, 0.95);
+			drawRot(r, "hagoita", 372 + cx2, 492, pa, 1, 1, 0.5, 0.95);
 			// タイミングの輪(羽根が来るとき、輪が時間どおりにちぢむ)。羽根ごとに1つ
 			if (phase === "play") {
 				let any = false;
@@ -1077,7 +1175,7 @@ export function main(param: GameMainParameterObject): void {
 				if (c.kind >= 7) glowAt(r, c.x, c.y, c.kind === 8 ? 0.6 : 0.4, 0.7);
 				drawRot(r, "kuji" + c.kind, c.x, c.y, c.rot, KUJI_SCALE[c.kind]);
 			});
-			drawImg(r, "kuji_box", 510, 470);
+			drawCard(r, "kuji_box", 510 + 130, 470 + 300, 1, sway(2, 0.1), cardPop(0.25));
 			drawKujiSlots(r, 640, 130, 1 + kujiSlotPulse * 0.08);
 		};
 		// 有効な3枚(上のまん中)
@@ -1221,8 +1319,12 @@ export function main(param: GameMainParameterObject): void {
 			drawImg(r, "keidai_bg", 0, 0);
 			const good = mult >= 1;
 			drawImg(r, "rays", W / 2 - 400, 100, 1, 1, 0.45 + Math.sin(phaseT * 4) * 0.15);
-			drawImg(r, good ? "panda_joy" : "panda_sad", 30, 340 + (good ? -Math.abs(Math.sin(phaseT * 6)) * 20 : 0));
-			drawImg(r, good ? "ele_joy" : "ele_sad", 900, 340 + (good ? -Math.abs(Math.sin(phaseT * 6 + 1)) * 20 : 0));
+			const hop1 = good ? Math.abs(Math.sin(phaseT * 6)) * 20 : 0, hop2 = good ? Math.abs(Math.sin(phaseT * 6 + 1)) * 20 : 0;
+			const cx3 = camX * 0.35;
+			const y1 = sway(4) + flipIn(0.2), y2 = sway(5) - flipIn(0.35);
+			const t1 = good ? Math.sin(phaseT * 6) * 0.05 : 0, t2 = good ? Math.sin(phaseT * 6 + 1) * 0.05 : 0;
+			drawCard(r, good ? "panda_joy" : "panda_sad", 180 + cx3, 720 - hop1, 1, y1, cardPop(0.2), 1, t1, 36 - hop1);
+			drawCard(r, good ? "ele_joy" : "ele_sad", 1090 + cx3, 720 - hop2, 1, y2, cardPop(0.35), 1, t2, 36 - hop2);
 			drawKujiSlots(r, 1000, 120, 0.8);
 		};
 
@@ -1231,8 +1333,12 @@ export function main(param: GameMainParameterObject): void {
 			drawImg(r, "keidai_bg", 0, 0);
 			const s = Math.min(1, phaseT * 3);
 			drawRot(r, "logo", W / 2, 300, Math.sin(phaseT * 3) * 0.03, 0.95 * (s < 1 ? s * 1.1 : 1));
-			drawImg(r, "panda_joy", 60, 350 - Math.abs(Math.sin(phaseT * 5)) * 20);
-			drawImg(r, "ele_joy", 860, 350 - Math.abs(Math.sin(phaseT * 5 + 1)) * 20);
+			const hop1 = Math.abs(Math.sin(phaseT * 5)) * 20, hop2 = Math.abs(Math.sin(phaseT * 5 + 1)) * 20;
+			const cx3 = camX * 0.35;
+			const y1 = sway(4) + flipIn(0.5), y2 = sway(5) - flipIn(0.65);
+			const t1 = Math.sin(phaseT * 5) * 0.05, t2 = Math.sin(phaseT * 5 + 1) * 0.05;
+			drawCard(r, "panda_joy", 210 + cx3, 730 - hop1, 1, y1, cardPop(0.5), 1, t1, 36 - hop1);
+			drawCard(r, "ele_joy", 1050 + cx3, 730 - hop2, 1, y2, cardPop(0.65), 1, t2, 36 - hop2);
 		};
 		const introLabel = label(fontY, 36, W / 2, 610, "5つの屋台をまわってハイスコアをめざせ！", "center");
 
@@ -1250,6 +1356,16 @@ export function main(param: GameMainParameterObject): void {
 		let lastCount = -1;
 		scene.onUpdate.add(() => {
 			phaseT += dt;
+			clock += dt;
+			camX = Math.sin(clock * 0.55) * 11 + Math.sin(clock * 1.7) * 3;
+			camY = Math.sin(clock * 0.41) * 5;
+			// 説明の板は、ステージの書き割りが立ち上がってから出す
+			if (phase === "howto") {
+				const o = Math.max(0, Math.min(1, (phaseT - 0.45) / 0.2));
+				if (howtoE.opacity !== o) {
+					howtoE.opacity = o; howtoE.modified();
+				}
+			}
 			if (phase === "intro") {
 				if (phaseT >= INTRO_SEC) {
 					introLabel.destroy();
@@ -1344,6 +1460,13 @@ export function main(param: GameMainParameterObject): void {
 		view.draw = (r: g.Renderer): void => {
 			r.save();
 			if (shake > 0) r.translate(Math.sin(shake * 70) * shake * 18, Math.cos(shake * 53) * shake * 10);
+			// ステージの始まり: 書き割りが手前にパタンと起き上がり、カメラが少しよってから引く
+			if (phase === "howto" || phase === "intro" || phase === "result") {
+				r.fillRect(0, 0, W, H, "#2a1622");
+				const k = popUp(phaseT / 0.42);
+				const z = phase === "howto" ? 1 + 0.07 * Math.max(0, 1 - phaseT / HOWTO_SEC) : 1;
+				r.transform([z, 0, 0, z * Math.max(0.02, k), W / 2 * (1 - z), H - H * z * Math.max(0.02, k)]);
+			}
 			if (phase === "intro") drawIntro(r);
 			else if (phase === "result") drawResult(r);
 			else draws[stage](r);

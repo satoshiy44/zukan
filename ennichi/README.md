@@ -23,3 +23,9 @@
 - アイコンと紹介画像: `python3 tools/gen-brand.py`(紹介画像の屋台の絵は tools/promo-shot/ のゲーム画面)
 - 素材を足したら `npx akashic scan asset` のあと、game.json の bgm に `"systemId": "music"` をつける
 - 投稿用 zip: `npx akashic export zip -o ../dist/panda-ennichi.zip --nicolive -f`
+
+## 絵と演出
+- 絵は太い輪郭線とベタ塗りのイラスト(`tools/parts/00_helpers.js` の `plush`)。
+- パンダ・ゾウ・射的の景品・さいせん箱・おみくじ箱は「書き割り」(白いふちの切り抜き)。裏と厚みはダンボール(`*_sil.png`、`tools/parts/90_cutout.js`)。
+- `main.ts` の `drawCard` で板として描く。ステージの始まりに板が起き上がり、キャラはうしろ向きからくるっと回る。景品は当たると手前に倒れてダンボールの裏が見える。
+- カメラがゆっくりただよい、背景(少し大きめの絵)と手前の板がずれて奥行きが出る。重くならないよう、背景も板もほぼ拡大・縮小なしで描く。

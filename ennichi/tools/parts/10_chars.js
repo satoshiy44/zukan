@@ -1,5 +1,5 @@
 	// ======== キャラ: パンダ(主役)とゾウ ========
-	const BLK = "#2e2a36", WHT = "#fffaf4", RED = "#e8403a", ELE = "#a9b8dc", ELE_D = "#8090bc", PINK = "#ffb0c4";
+	const BLK = BLK0, WHT = "#fffaf4", RED = "#e8403a", ELE = "#a9b8dc", ELE_D = "#8090bc", PINK = "#ffb0c4";
 	// パンダの顔(正面)。mood: normal / joy / sad / focus / blind(目かくし)
 	const pandaFace = (x, cx, cy, s, mood) => {
 		// 耳
