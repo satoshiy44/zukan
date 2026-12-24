@@ -1,7 +1,7 @@
 import * as path from "path";
 import { GameContext } from "@akashic/headless-akashic";
 
-describe("えんにち5番勝負", () => {
+describe("縁日5番勝負", () => {
 	it("タップしながら最後まで遊ぶと、点数が整数で残る", async () => {
 		const context = new GameContext<3>({ gameJsonPath: path.join(__dirname, "..", "game.json") });
 		const client = await context.getGameClient();

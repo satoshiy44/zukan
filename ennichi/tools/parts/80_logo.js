@@ -14,7 +14,7 @@
 			x.fillStyle = fill; x.fillText(t, 240, y);
 			x.lineWidth = 1.5; x.strokeStyle = fill; x.strokeText(t, 240, y);
 		};
-		txt("えんにち", 122, 104, "#ffe840", "#e8402a");
+		txt("縁日", 120, 132, "#ffe840", "#e8402a");
 		// まん中: パンダとゾウ
 		elephantFace(x, 318, 268, 0.48, "joy", "up");
 		pandaFace(x, 162, 274, 0.56, "joy");

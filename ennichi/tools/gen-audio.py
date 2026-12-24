@@ -1,4 +1,4 @@
-"""えんにち5番勝負の効果音・BGM: 波形を合成して WAV を作り、ffmpeg で .ogg / .aac に変換する。
+"""縁日5番勝負の効果音・BGM: 波形を合成して WAV を作り、ffmpeg で .ogg / .aac に変換する。
 使い方: python3 tools/gen-audio.py
 """
 import math

@@ -1,4 +1,4 @@
-// えんにち5番勝負の絵を作る
+// 縁日5番勝負の絵を作る
 // 使い方: node tools/gen-images.js (tools/parts/*.js をつなげて、ブラウザのキャンバスで描く)
 const { chromium } = require("playwright");
 const fs = require("fs");
