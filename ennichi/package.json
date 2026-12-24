@@ -2,7 +2,7 @@
   "name": "panda-ennichi",
   "private": true,
   "version": "0.1.0",
-  "description": "ニコ生ランキングゲーム「パンダのえんにち5番勝負」",
+  "description": "ニコ生ランキングゲーム「えんにち5番勝負」",
   "scripts": {
     "postinstall": "npm run build",
     "build": "rimraf ./script && tsc && akashic scan asset script",

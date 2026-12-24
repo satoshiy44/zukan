@@ -14,11 +14,10 @@
 			x.fillStyle = fill; x.fillText(t, 240, y);
 			x.lineWidth = 1.5; x.strokeStyle = fill; x.strokeText(t, 240, y);
 		};
-		txt("パンダの", 92, 52, "#ffffff", "#e8402a");
-		txt("えんにち", 168, 92, "#ffe840", "#e8402a");
-		// まん中: ちょうちんと5つの屋台の絵
-		elephantFace(x, 320, 286, 0.42, "joy", "up");
-		pandaFace(x, 170, 290, 0.5, "joy");
+		txt("えんにち", 122, 104, "#ffe840", "#e8402a");
+		// まん中: パンダとゾウ
+		elephantFace(x, 318, 268, 0.48, "joy", "up");
+		pandaFace(x, 162, 274, 0.56, "joy");
 		txt("5番勝負", 400, 74, "#ffffff", "#3a7ae0");
 		save("logo", c);
 	}
