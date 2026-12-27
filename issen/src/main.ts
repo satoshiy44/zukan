@@ -1,38 +1,58 @@
 import { GameMainParameterObject } from "./parameterObject";
+import { SCENE_BOXES } from "./scenes";
 
-// ======== 一閃 ========
-// 真っ暗な画面が真っ白に光った瞬間にタップする、反射神経の勝負。3本勝負で、いちばん速いタイムを競う。
-// 光る前に押す・白以外の光(にせの合図)で押す・光ってから速すぎる(予測)と、フライングでその本は記録なし。
+// ======== ピンチ0.2秒 ========
+// 写真の場面のどこかで、急にトラブルが起きる。その瞬間に画面をタップしてピンチを救う。
+// 0.2秒以内なら成功(GOOD!!)、遅いと失敗(目玉が飛び出る)。3本勝負で、合計秒数とスコアを競う。
+// 事件の前に押す・罠(危なくない変化)で押す・速すぎる(予測)と、フライング。
 const W = 1280;
 const H = 720;
 const ROUNDS = 3;
-const INTRO_SEC = 6.2; // はじめの説明
-const READY_SEC = 1.8; // 「一本目」→「かまえ」
-const SHOW_SEC = 3.0; // 1本ごとのタイム表示
-const LATE_SEC = 1.5; // 光ってからこれだけ押さないと「見のがし」
-const ANTICIPATE_MS = 100; // 光ってからこれより速いのは、光を見てからではない(予測のフライング)
+const INTRO_SEC = 6.5; // はじめの説明
+const READY_SEC = 1.6; // 「一本目」の表示(画面は暗い)
+const FADE_SEC = 0.35; // 場面がうかび上がる時間
+const SHOW_SEC = 3.4; // 1本ごとの結果表示
+const LATE_SEC = 2.0; // 事件からこれだけ押さないと「見のがし」
+const GOOD_MS = 200; // これ以内なら成功
+const ANTICIPATE_MS = 100; // これより速いのは見てからではない(予測のフライング)
+const PENALTY_MS = 2000; // フライング・見のがしは、この秒数として合計に入れる
 const SE_VOL = 0.9;
-const BGM_VOL = 0.4;
+const BGM_VOL = 0.35;
 const ROUND_NAME = ["一本目", "二本目", "三本目"];
-// にせの合図(本物は「画面ぜんぶが真っ白」だけ)
-// 0: 灰色に光る / 1: 赤く光る / 2: 白い点がまたたく / 3: チカチカ / 4: 青く光る
-const FAKE_KINDS = 5;
+const SCENE_NAME: { [s: string]: string } = {
+	"01": "オフィス", "02": "裏庭のバーベキュー", "03": "ダイナー", "04": "結婚式", "05": "美術館", "06": "感謝祭のディナー"
+};
+const SCENES = Object.keys(SCENE_BOXES).sort();
+const EVENTS = ["e01", "e02", "e03", "e04", "e05", "e06", "e07", "e08", "e09", "e10"];
+const TRAPS = ["t1", "t2", "t3"];
 
-interface Fake { at: number; kind: number; x: number; y: number; }
+interface Trap { at: number; key: string; }
 type Phase = "intro" | "ready" | "wait" | "lit" | "show" | "result";
-interface Rec { ms: number; note: string; } // ms < 0 は記録なし(note に理由)
+// kind: good(成功) / slow(遅い) / foul(フライング) / miss(見のがし)
+interface Rec { scene: string; ms: number; kind: string; pts: number; }
 
 export function main(param: GameMainParameterObject): void {
+	const rand = (): number => param.random.generate();
+	// 3本ぶんの場面を先に決めて、その画像だけを読みこむ(読みこみを軽くする)
+	const pool = SCENES.slice();
+	const picks: string[] = [];
+	for (let i = 0; i < ROUNDS; i++) {
+		picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+	}
+	const imageIds: string[] = [];
+	picks.forEach((s) => {
+		imageIds.push("s" + s + "_bg");
+		Object.keys(SCENE_BOXES[s]).forEach((k) => imageIds.push("s" + s + "_" + k));
+	});
 	const scene = new g.Scene({
 		game: g.game,
-		assetIds: ["bgm", "se_kan", "se_slash", "se_foul", "se_good", "se_best", "se_drum", "se_result", "se_tick"]
+		assetIds: ["bgm", "se_kan", "se_slash", "se_foul", "se_good", "se_best", "se_drum", "se_result", "se_tick"].concat(imageIds)
 	});
 	// ランキングモードでは g.game.vars.gameState.score をスコアとして扱う
 	g.game.vars.gameState = { score: 0 };
 	scene.onLoad.add(() => {
 		const fps = g.game.fps;
 		const dt = 1 / fps;
-		const rand = (): number => param.random.generate();
 		const se = (id: string, vol = 1): void => {
 			scene.asset.getAudioById("se_" + id).play().changeVolume(vol * SE_VOL);
 		};
@@ -40,41 +60,47 @@ export function main(param: GameMainParameterObject): void {
 		bgm.changeVolume(BGM_VOL);
 
 		// ======== 画面 ========
-		const rect = (color: string, w = W, h = H): g.FilledRect => {
-			const r = new g.FilledRect({ scene, cssColor: color, width: w, height: h });
-			scene.append(r);
-			return r;
-		};
-		rect("#000000");
-		// にせの合図(画面ぜんぶ / 小さい点)
-		const fakeRect = rect("#444444");
-		fakeRect.hide();
-		const dot = rect("#ffffff", 22, 22);
-		dot.hide();
-		// 本物の合図(真っ白)
-		const white = rect("#ffffff");
-		white.hide();
-		// 斬った線
-		const slash = new g.FilledRect({
-			scene, cssColor: "#000000", width: 1700, height: 10, x: W / 2, y: H / 2, anchorX: 0.5, anchorY: 0.5, angle: -14
+		scene.append(new g.FilledRect({ scene, cssColor: "#000000", width: W, height: H }));
+		// 場面ごとに、背景と切り抜きをまとめた入れ物を作る
+		const layers: { [s: string]: g.E } = {};
+		const patches: { [s: string]: { [k: string]: g.Sprite } } = {};
+		picks.forEach((s) => {
+			const e = new g.E({ scene, width: W, height: H });
+			e.append(new g.Sprite({ scene, src: scene.asset.getImageById("s" + s + "_bg") }));
+			patches[s] = {};
+			Object.keys(SCENE_BOXES[s]).forEach((k) => {
+				const b = SCENE_BOXES[s][k];
+				const sp = new g.Sprite({ scene, src: scene.asset.getImageById("s" + s + "_" + k), x: b[0], y: b[1] });
+				sp.hide();
+				e.append(sp);
+				patches[s][k] = sp;
+			});
+			e.hide();
+			scene.append(e);
+			layers[s] = e;
 		});
-		scene.append(slash);
-		slash.hide();
-		// フライングの赤
-		const red = rect("#a01020");
-		red.hide();
+		// 場面の上にかける黒(フェードと、説明中の暗さ)
+		const shade = new g.FilledRect({ scene, cssColor: "#000000", width: W, height: H, opacity: 1 });
+		scene.append(shade);
+		const red = new g.FilledRect({ scene, cssColor: "#c01020", width: W, height: H, opacity: 0 });
+		scene.append(red);
+		// 文字の帯
+		const band = new g.FilledRect({ scene, cssColor: "#000000", width: W, height: 250, y: H - 250, opacity: 0 });
+		scene.append(band);
+		const topBar = new g.FilledRect({ scene, cssColor: "#000000", width: W, height: 52, opacity: 0 });
+		scene.append(topBar);
 
 		// ======== 文字 ========
-		const font = (family: string, color: string, stroke = "#000000", sw = 0): g.DynamicFont => new g.DynamicFont({
-			game: g.game, fontFamily: family, fontWeight: "bold", size: 96, fontColor: color, strokeColor: stroke, strokeWidth: sw
+		const font = (color: string, stroke = "#000000", sw = 0): g.DynamicFont => new g.DynamicFont({
+			game: g.game, fontFamily: "sans-serif", fontWeight: "bold", size: 96, fontColor: color, strokeColor: stroke, strokeWidth: sw
 		});
-		const fSerifW = font("serif", "#ffffff");
-		const fSansW = font("sans-serif", "#ffffff");
-		const fSansG = font("sans-serif", "#8a8a8a");
-		const fSansD = font("sans-serif", "#4a4a4a");
-		const fSansY = font("sans-serif", "#ffd860");
-		const fSansR = font("sans-serif", "#ff4a5a");
-		const fSerifY = font("serif", "#ffd860");
+		const fW = font("#ffffff");
+		const fG = font("#b0b0b0");
+		const fY = font("#ffd860");
+		const fBigY = font("#ffe040", "#3a2000", 10);
+		const fBigR = font("#ff4050", "#2a0008", 10);
+		const fBigW = font("#ffffff", "#000000", 10);
+		const fTop = font("#ffffff", "#000000", 5);
 		const label = (f: g.Font, size: number, x: number, y: number, text: string): g.Label => {
 			const l = new g.Label({ scene, font: f, fontSize: size, text, x, y, anchorX: 0.5, anchorY: 0.5 });
 			scene.append(l);
@@ -85,17 +111,28 @@ export function main(param: GameMainParameterObject): void {
 				l.text = t; l.invalidate();
 			}
 		};
-		const titleL = label(fSerifW, 220, W / 2, 230, "一閃");
-		const rule1 = label(fSansW, 40, W / 2, 430, "真っ暗な画面が 真っ白に光ったら すぐタップ！");
-		const rule2 = label(fSansG, 32, W / 2, 500, "光る前に押す・白以外の光で押すと フライング");
-		const rule3 = label(fSansY, 34, W / 2, 570, "3本勝負。いちばん速いタイムで勝負！");
-		const bigL = label(fSerifW, 120, W / 2, 300, "");
-		const subL = label(fSansG, 40, W / 2, 420, "");
-		const timeL = label(fSansW, 150, W / 2, 300, "");
-		const judgeL = label(fSansY, 56, W / 2, 440, "");
-		const newL = label(fSansR, 44, W / 2, 530, "");
-		const histL = label(fSansD, 28, W / 2, 680, "");
-		const roundL = label(fSansD, 28, 80, 40, "");
+		const setOp = (e: g.E, o: number): void => {
+			if (e.opacity !== o) {
+				e.opacity = o; e.modified();
+			}
+		};
+		const titleL = label(fBigY, 120, W / 2, 190, "ピンチ0.2秒");
+		const rule1 = label(fW, 40, W / 2, 360, "写真のどこかで、急にトラブルが起きる！");
+		const rule2 = label(fY, 40, W / 2, 430, "起きた瞬間に、画面のどこでもタップ！ 0.2秒以内で GOOD!!");
+		const rule3 = label(fG, 32, W / 2, 500, "起きる前に押す・危なくない変化で押すと フライング");
+		const rule4 = label(fG, 32, W / 2, 555, "3本勝負。合計の秒数とスコアで勝負！");
+		const introLs = [titleL, rule1, rule2, rule3, rule4];
+		// 結果の文字は画面の下にまとめる(主役の顔にかぶらないように)
+		const bigL = label(fBigW, 100, W / 2, H - 185, "");
+		const subL = label(fW, 34, W / 2, H - 118, "");
+		const timeL = label(fBigW, 56, W / 2, H - 55, "");
+		// 「一本目」など、暗い画面で出す文字
+		const midL = label(fBigW, 110, W / 2, H / 2 - 30, "");
+		const midSubL = label(fW, 40, W / 2, H / 2 + 60, "");
+		const topL = new g.Label({ scene, font: fTop, fontSize: 28, text: "", x: 20, y: 12 });
+		scene.append(topL);
+		const hintL = new g.Label({ scene, font: fTop, fontSize: 28, text: "", x: W - 20, y: 12, anchorX: 1, anchorY: 0 });
+		scene.append(hintL);
 		const resultEs: g.E[] = [];
 
 		// ======== 状態 ========
@@ -103,141 +140,153 @@ export function main(param: GameMainParameterObject): void {
 		let phaseT = 0;
 		let tick = 0; // 毎フレーム1ずつふえる(タイムはこれで測る)
 		let round = 0;
+		let cur = picks[0];
+		let ev = "e01";
 		let waitSec = 0;
-		let fakes: Fake[] = [];
-		let fakeIdx = 0;
-		let fakeT = -1; // にせの合図を出している時間
-		let fakeKind = 0;
-		let litTick = 0; // 真っ白になったフレーム
+		let traps: Trap[] = [];
+		let trapIdx = 0;
+		let trapOn = ""; // いま出ている罠
+		let trapT = 0;
+		let litTick = 0;
 		let tapped = false;
-		let showT = 0;
+		let shakeT = -1;
 		const recs: Rec[] = [];
-		let best = -1;
 
 		const fmt = (ms: number): string => (ms / 1000).toFixed(3);
-		const scoreOf = (ms: number): number => (ms < 0 ? 0 : Math.max(1, 1000 - ms));
-		const judge = (ms: number): string => {
-			if (ms <= 170) return "神速！";
-			if (ms <= 210) return "見事！";
-			if (ms <= 260) return "よし！";
-			if (ms <= 330) return "まずまず";
-			return "おそい…";
+		const ptsOf = (ms: number): number => Math.max(0, 2000 - ms * 5); // 0.2秒で1000点、0.1秒で1500点、0.4秒で0点
+		const total = (): number => recs.reduce((a, r) => a + r.pts, 0);
+		const totalMs = (): number => recs.reduce((a, r) => a + r.ms, 0);
+		const hideAll = (s: string): void => {
+			Object.keys(patches[s]).forEach((k) => patches[s][k].hide());
 		};
-		const title = (ms: number): string => {
-			if (ms < 0) return "無念";
-			if (ms <= 150) return "神速の剣聖";
-			if (ms <= 180) return "達人";
-			if (ms <= 210) return "一流の剣士";
-			if (ms <= 250) return "腕利き";
-			if (ms <= 300) return "見習い剣士";
-			return "修行中";
+		const clearText = (): void => {
+			[bigL, subL, timeL, midL, midSubL].forEach((l) => setText(l, ""));
+			setOp(band, 0);
 		};
-		const history = (): string => recs.map((r, i) => ROUND_NAME[i] + " " + (r.ms < 0 ? r.note : fmt(r.ms))).join("　　");
-
-		const clearCenter = (): void => {
-			[bigL, subL, timeL, judgeL, newL].forEach((l) => setText(l, ""));
-		};
-		const hideFx = (): void => {
-			fakeRect.hide(); dot.hide(); white.hide(); slash.hide(); red.hide();
-			white.opacity = 1; red.opacity = 1;
-			[white, red].forEach((e) => e.modified());
+		const rank = (): string => {
+			const good = recs.filter((r) => r.kind === "good").length;
+			if (good === 3) return "伝説のヒーロー";
+			if (good === 2) return "街のヒーロー";
+			if (good === 1) return "見習いヒーロー";
+			if (recs.every((r) => r.kind === "foul" || r.kind === "miss")) return "うっかりさん";
+			return "おしい！";
 		};
 
 		const startRound = (): void => {
 			phase = "ready"; phaseT = 0;
-			hideFx(); clearCenter();
-			setText(bigL, ROUND_NAME[round]);
-			bigL.opacity = 1; bigL.modified();
-			setText(roundL, (round + 1) + " / " + ROUNDS);
+			if (round > 0) layers[picks[round - 1]].hide();
+			cur = picks[round];
+			hideAll(cur);
+			layers[cur].show();
+			setOp(shade, 1); setOp(red, 0);
+			clearText();
+			setText(midL, ROUND_NAME[round]);
+			setText(midSubL, SCENE_NAME[cur]);
+			setText(topL, (round + 1) + " / " + ROUNDS + "　" + SCENE_NAME[cur]);
+			setOp(topBar, 0.45);
+			setText(hintL, "");
 			se("drum", 0.8);
 		};
 		const startWait = (): void => {
 			phase = "wait"; phaseT = 0;
-			// 待つ時間はばらばら。後の本ほど、にせの合図が多い
-			waitSec = 2.2 + rand() * 3.3 + round * 0.8;
-			fakes = [];
-			const n = round;
+			clearText();
+			ev = EVENTS[Math.floor(rand() * EVENTS.length)];
+			waitSec = 2.4 + rand() * 3.4 + round * 0.6;
+			// 罠: 一本目は0〜1個、二本目は1個、三本目は2個
+			const n = round === 0 ? (rand() < 0.5 ? 1 : 0) : round;
+			const ks = TRAPS.slice();
+			traps = [];
 			for (let i = 0; i < n; i++) {
-				// にせの合図は、本物の 0.7 秒前までのどこか(おたがい 0.6 秒以上はなす)
+				const key = ks.splice(Math.floor(rand() * ks.length), 1)[0];
 				for (let tries = 0; tries < 20; tries++) {
-					const at = 0.8 + rand() * Math.max(0.1, waitSec - 1.5);
-					if (fakes.every((f) => Math.abs(f.at - at) > 0.6)) {
-						fakes.push({ at, kind: Math.floor(rand() * FAKE_KINDS), x: 140 + rand() * (W - 280), y: 120 + rand() * (H - 240) });
+					const at = 0.9 + rand() * Math.max(0.1, waitSec - 2.2);
+					if (traps.every((t) => Math.abs(t.at - at) > 1.4)) {
+						traps.push({ at, key });
 						break;
 					}
 				}
 			}
-			fakes.sort((a, b) => a.at - b.at);
-			fakeIdx = 0; fakeT = -1;
+			traps.sort((a, b) => a.at - b.at);
+			trapIdx = 0; trapOn = "";
 			tapped = false;
+			setText(hintL, "何か起きたら タップ！");
+			se("kan", 0.7);
 		};
 		const record = (r: Rec): void => {
 			recs.push(r);
-			phase = "show"; phaseT = 0; showT = 0;
-			setText(histL, history());
-			if (r.ms >= 0 && (best < 0 || r.ms < best)) {
-				const first = best < 0;
-				best = r.ms;
-				g.game.vars.gameState.score = scoreOf(best);
-				if (!first) setText(newL, "最速更新！");
-			}
+			phase = "show"; phaseT = 0;
+			g.game.vars.gameState.score = total();
+			setText(hintL, "");
 		};
 		const foul = (why: string): void => {
 			tapped = true;
-			hideFx();
-			red.show(); red.opacity = 0.9; red.modified();
-			clearCenter();
-			setText(bigL, "フライング");
+			setOp(red, 0.55);
+			shakeT = 0;
+			setText(bigL, "フライング！");
 			setText(subL, why);
-			bigL.opacity = 1; bigL.modified();
+			setOp(band, 0.55);
 			se("foul");
-			record({ ms: -1, note: "フライング" });
+			record({ scene: cur, ms: PENALTY_MS, kind: "foul", pts: 0 });
+			setText(timeL, "記録なし(2.000秒あつかい)　+0点");
 		};
 		const hit = (ms: number): void => {
 			tapped = true;
-			slash.show(); slash.scaleX = 0; slash.modified();
-			se("slash");
-			const wasBest = best;
-			record({ ms, note: "" });
-			setText(timeL, fmt(ms) + " 秒");
-			timeL.opacity = 0; timeL.modified();
-			setText(judgeL, judge(ms));
-			judgeL.opacity = 0; judgeL.modified();
-			if (wasBest >= 0 && ms < wasBest) se("best", 0.8); else se("good", 0.7);
+			const pts = ptsOf(ms);
+			if (ms <= GOOD_MS) {
+				// ピンチを救った: 事件が消えて、主役が親指を立てる
+				patches[cur][ev].hide();
+				patches[cur].good.show();
+				setText(bigL, "GOOD!!");
+				bigL.font = fBigY; bigL.invalidate();
+				setText(subL, "ナイス！ ピンチを救った！");
+				se("slash"); se("best", 0.8);
+				record({ scene: cur, ms, kind: "good", pts });
+			} else {
+				// 間にあわなかった: 主役の目玉が飛び出る
+				patches[cur].bad.show();
+				shakeT = 0;
+				setText(bigL, "OH NO!!");
+				bigL.font = fBigR; bigL.invalidate();
+				setText(subL, "おそかった…(0.2秒以内で成功)");
+				se("foul", 0.8);
+				record({ scene: cur, ms, kind: "slow", pts });
+			}
+			setOp(band, 0.45);
+			setText(timeL, fmt(ms) + " 秒　+" + pts + "点");
 		};
 
 		const showResult = (): void => {
 			phase = "result"; phaseT = 0;
-			hideFx(); clearCenter();
-			setText(roundL, ""); setText(histL, "");
+			layers[cur].show();
+			setOp(shade, 0.8); setOp(red, 0); setOp(topBar, 0);
+			clearText();
+			setText(topL, ""); setText(hintL, "");
 			se("result");
 			const add = (l: g.E): void => {
 				l.opacity = 0; l.modified(); resultEs.push(l);
 			};
-			add(label(fSerifW, 60, W / 2, 80, "結果"));
+			add(label(fW, 56, W / 2, 70, "結果"));
+			const kindName: { [k: string]: string } = { good: "GOOD!!", slow: "OH NO", foul: "フライング", miss: "見のがし" };
 			recs.forEach((r, i) => {
-				const isBest = r.ms >= 0 && r.ms === best;
-				add(label(isBest ? fSansY : fSansG, 40, W / 2, 175 + i * 58,
-					ROUND_NAME[i] + "　" + (r.ms < 0 ? r.note : fmt(r.ms) + " 秒") + (isBest ? "　← 最速" : "")));
+				add(label(r.kind === "good" ? fY : fG, 36, W / 2, 160 + i * 56,
+					ROUND_NAME[i] + "　" + SCENE_NAME[r.scene] + "　" + fmt(r.ms) + " 秒　" + kindName[r.kind] + "　+" + r.pts + "点"));
 			});
-			add(label(fSansW, 120, W / 2, 420, best < 0 ? "記録なし" : fmt(best) + " 秒"));
-			add(label(fSerifY, 64, W / 2, 540, "称号：" + title(best)));
-			add(label(fSansG, 34, W / 2, 630, "スコア " + scoreOf(best) + " てん　(1000 − ミリ秒)"));
-			g.game.vars.gameState.score = scoreOf(best);
+			add(label(fW, 44, W / 2, 375, "合計 " + fmt(totalMs()) + " 秒"));
+			add(label(fBigY, 100, W / 2, 480, total() + " 点"));
+			add(label(fY, 52, W / 2, 600, "称号：" + rank()));
+			add(label(fG, 26, W / 2, 680, "フライング・見のがしは 2.000 秒として合計"));
+			g.game.vars.gameState.score = total();
 		};
 
-		// ======== 入力 ========
+		// ======== 入力(画面のどこでもOK) ========
 		scene.onPointDownCapture.add(() => {
 			if (tapped) return;
-			if (phase === "ready" && phaseT >= READY_SEC - 0.6) {
-				// 「かまえ」が出たあとに押すのもフライング
-				foul("合図の前に押しました");
-			} else if (phase === "wait") {
-				foul(fakeT >= 0 ? "それは にせの合図" : "合図の前に押しました");
+			if (phase === "wait" && phaseT >= FADE_SEC) {
+				foul(trapOn ? "それは危なくない動き(罠)" : "まだ何も起きていない");
 			} else if (phase === "lit") {
-				// タップはこのフレームの更新の前に届く。光ってからのフレーム数でタイムを出す
+				// タップはこのフレームの更新の前に届く。事件が出てからのフレーム数でタイムを出す
 				const ms = Math.round((tick + 1 - litTick) * 1000 / fps);
-				if (ms < ANTICIPATE_MS) foul("速すぎ(光を見る前に押した)");
+				if (ms < ANTICIPATE_MS) foul("速すぎ(見る前に押した)");
 				else hit(ms);
 			}
 		});
@@ -246,94 +295,75 @@ export function main(param: GameMainParameterObject): void {
 		scene.onUpdate.add(() => {
 			tick++;
 			phaseT += dt;
+			// 失敗のときの画面のゆれ
+			if (shakeT >= 0) {
+				shakeT += dt;
+				const l = layers[cur];
+				const a = shakeT < 0.35 ? Math.round(Math.sin(shakeT * 70) * 10 * (1 - shakeT / 0.35)) : 0;
+				if (l.x !== a) {
+					l.x = a; l.modified();
+				}
+				if (shakeT >= 0.35) shakeT = -1;
+			}
 			if (phase === "intro") {
-				const a = Math.min(1, phaseT / 0.6);
-				titleL.opacity = a; titleL.modified();
-				[rule1, rule2, rule3].forEach((l, i) => {
-					l.opacity = Math.max(0, Math.min(1, (phaseT - 1.0 - i * 0.6) / 0.4)); l.modified();
+				// 1枚目の場面をうす暗く見せながら説明
+				if (!layers[cur].visible()) layers[cur].show();
+				setOp(shade, 0.72);
+				introLs.forEach((l, i) => {
+					setOp(l, Math.max(0, Math.min(1, (phaseT - 0.2 - i * 0.5) / 0.4)));
 				});
 				if (phaseT >= INTRO_SEC) {
-					[titleL, rule1, rule2, rule3].forEach((l) => l.destroy());
+					introLs.forEach((l) => l.destroy());
 					startRound();
 				}
 			} else if (phase === "ready") {
-				// 「一本目」→ うすれて「かまえ」(拍子木の音)
-				if (phaseT >= READY_SEC - 0.6 && subL.text !== "かまえ") {
-					setText(subL, "かまえ");
-					se("kan");
-				}
-				bigL.opacity = Math.max(0, 1 - Math.max(0, phaseT - 0.9) / 0.5); bigL.modified();
-				if (phaseT >= READY_SEC) {
-					clearCenter();
-					startWait();
-				}
+				if (phaseT >= READY_SEC) startWait();
 			} else if (phase === "wait") {
-				// にせの合図
-				if (fakeIdx < fakes.length && phaseT >= fakes[fakeIdx].at) {
-					const f = fakes[fakeIdx++];
-					fakeKind = f.kind; fakeT = 0;
-					if (f.kind === 2) {
-						dot.x = f.x; dot.y = f.y; dot.modified(); dot.show();
-					} else {
-						fakeRect.cssColor = f.kind === 1 ? "#8a1020" : f.kind === 4 ? "#284a8a" : "#4a4a4a";
-						fakeRect.modified(); fakeRect.show();
-					}
+				setOp(shade, Math.max(0, 1 - phaseT / FADE_SEC));
+				// 罠(危なくない変化)を少しのあいだ出す
+				if (trapIdx < traps.length && phaseT >= traps[trapIdx].at) {
+					trapOn = traps[trapIdx++].key;
+					trapT = 0;
+					patches[cur][trapOn].show();
 				}
-				if (fakeT >= 0) {
-					fakeT += dt;
-					if (fakeKind === 3) {
-						// チカチカ(2回)
-						const on = Math.floor(fakeT / 0.06) % 2 === 0;
-						if (on) fakeRect.show(); else fakeRect.hide();
-					}
-					if (fakeT >= (fakeKind === 3 ? 0.24 : 0.12)) {
-						fakeT = -1; fakeRect.hide(); dot.hide();
+				if (trapOn) {
+					trapT += dt;
+					if (trapT >= 1.0) {
+						patches[cur][trapOn].hide();
+						trapOn = "";
 					}
 				}
 				if (phaseT >= waitSec) {
-					fakeT = -1; fakeRect.hide(); dot.hide();
+					if (trapOn) {
+						patches[cur][trapOn].hide(); trapOn = "";
+					}
+					// 事件が起きる(音は鳴らさない。目だけで勝負)
 					phase = "lit"; phaseT = 0;
 					litTick = tick;
-					white.show();
+					patches[cur][ev].show();
 				}
 			} else if (phase === "lit") {
 				if (phaseT >= LATE_SEC) {
-					white.hide();
 					tapped = true;
-					setText(bigL, "見のがし");
-					bigL.opacity = 1; bigL.modified();
+					patches[cur].bad.show();
+					shakeT = 0;
+					setText(bigL, "見のがし…");
+					bigL.font = fBigR; bigL.invalidate();
+					setText(subL, "ここで起きていました");
+					setOp(band, 0.45);
 					se("foul", 0.6);
-					record({ ms: -1, note: "見のがし" });
+					record({ scene: cur, ms: PENALTY_MS, kind: "miss", pts: 0 });
+					setText(timeL, "記録なし(2.000秒あつかい)　+0点");
 				}
 			} else if (phase === "show") {
-				showT += dt;
-				// 斬る線がのびる → 白がすっと消えて、タイムが出る
-				if (slash.visible()) {
-					slash.scaleX = Math.min(1, showT / 0.08); slash.modified();
-					const fade = Math.max(0, Math.min(1, (showT - 0.35) / 0.35));
-					white.opacity = 1 - fade; white.modified();
-					slash.opacity = 1 - fade; slash.modified();
-					if (fade >= 1) {
-						white.hide(); slash.hide();
-					}
-					const ta = Math.max(0, Math.min(1, (showT - 0.6) / 0.2));
-					timeL.opacity = ta; timeL.modified();
-					judgeL.opacity = Math.max(0, Math.min(1, (showT - 0.9) / 0.2)); judgeL.modified();
-				}
-				if (red.visible()) {
-					red.opacity = Math.max(0, 0.9 - showT * 1.5); red.modified();
-				}
+				setOp(red, Math.max(0, red.opacity - dt * 1.2));
 				if (phaseT >= SHOW_SEC) {
+					bigL.font = fBigW; bigL.invalidate();
 					round++;
 					if (round >= ROUNDS) showResult(); else startRound();
 				}
 			} else if (phase === "result") {
-				resultEs.forEach((e, i) => {
-					const o = Math.max(0, Math.min(1, (phaseT - 0.3 - i * 0.35) / 0.3));
-					if (e.opacity !== o) {
-						e.opacity = o; e.modified();
-					}
-				});
+				resultEs.forEach((e, i) => setOp(e, Math.max(0, Math.min(1, (phaseT - 0.3 - i * 0.3) / 0.3))));
 			}
 		});
 	});

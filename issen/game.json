@@ -127,6 +127,587 @@
 			"type": "script",
 			"path": "script/parameterObject.js",
 			"global": true
+		},
+		"s01_bad": {
+			"type": "image",
+			"path": "image/s01_bad.jpg",
+			"width": 442,
+			"height": 416
+		},
+		"s01_bg": {
+			"type": "image",
+			"path": "image/s01_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"s01_e01": {
+			"type": "image",
+			"path": "image/s01_e01.jpg",
+			"width": 238,
+			"height": 160
+		},
+		"s01_e02": {
+			"type": "image",
+			"path": "image/s01_e02.jpg",
+			"width": 176,
+			"height": 320
+		},
+		"s01_e03": {
+			"type": "image",
+			"path": "image/s01_e03.jpg",
+			"width": 150,
+			"height": 170
+		},
+		"s01_e04": {
+			"type": "image",
+			"path": "image/s01_e04.jpg",
+			"width": 282,
+			"height": 266
+		},
+		"s01_e05": {
+			"type": "image",
+			"path": "image/s01_e05.jpg",
+			"width": 136,
+			"height": 156
+		},
+		"s01_e06": {
+			"type": "image",
+			"path": "image/s01_e06.jpg",
+			"width": 360,
+			"height": 346
+		},
+		"s01_e07": {
+			"type": "image",
+			"path": "image/s01_e07.jpg",
+			"width": 290,
+			"height": 254
+		},
+		"s01_e08": {
+			"type": "image",
+			"path": "image/s01_e08.jpg",
+			"width": 666,
+			"height": 402
+		},
+		"s01_e09": {
+			"type": "image",
+			"path": "image/s01_e09.jpg",
+			"width": 340,
+			"height": 390
+		},
+		"s01_e10": {
+			"type": "image",
+			"path": "image/s01_e10.jpg",
+			"width": 294,
+			"height": 398
+		},
+		"s01_good": {
+			"type": "image",
+			"path": "image/s01_good.jpg",
+			"width": 298,
+			"height": 282
+		},
+		"s01_t1": {
+			"type": "image",
+			"path": "image/s01_t1.jpg",
+			"width": 84,
+			"height": 84
+		},
+		"s01_t2": {
+			"type": "image",
+			"path": "image/s01_t2.jpg",
+			"width": 202,
+			"height": 284
+		},
+		"s01_t3": {
+			"type": "image",
+			"path": "image/s01_t3.jpg",
+			"width": 168,
+			"height": 104
+		},
+		"s02_bad": {
+			"type": "image",
+			"path": "image/s02_bad.jpg",
+			"width": 92,
+			"height": 126
+		},
+		"s02_bg": {
+			"type": "image",
+			"path": "image/s02_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"s02_e01": {
+			"type": "image",
+			"path": "image/s02_e01.jpg",
+			"width": 142,
+			"height": 230
+		},
+		"s02_e02": {
+			"type": "image",
+			"path": "image/s02_e02.jpg",
+			"width": 132,
+			"height": 126
+		},
+		"s02_e03": {
+			"type": "image",
+			"path": "image/s02_e03.jpg",
+			"width": 270,
+			"height": 104
+		},
+		"s02_e04": {
+			"type": "image",
+			"path": "image/s02_e04.jpg",
+			"width": 374,
+			"height": 490
+		},
+		"s02_e05": {
+			"type": "image",
+			"path": "image/s02_e05.jpg",
+			"width": 198,
+			"height": 206
+		},
+		"s02_e06": {
+			"type": "image",
+			"path": "image/s02_e06.jpg",
+			"width": 164,
+			"height": 176
+		},
+		"s02_e07": {
+			"type": "image",
+			"path": "image/s02_e07.jpg",
+			"width": 264,
+			"height": 472
+		},
+		"s02_e08": {
+			"type": "image",
+			"path": "image/s02_e08.jpg",
+			"width": 608,
+			"height": 216
+		},
+		"s02_e09": {
+			"type": "image",
+			"path": "image/s02_e09.jpg",
+			"width": 216,
+			"height": 178
+		},
+		"s02_e10": {
+			"type": "image",
+			"path": "image/s02_e10.jpg",
+			"width": 472,
+			"height": 432
+		},
+		"s02_good": {
+			"type": "image",
+			"path": "image/s02_good.jpg",
+			"width": 178,
+			"height": 282
+		},
+		"s02_t1": {
+			"type": "image",
+			"path": "image/s02_t1.jpg",
+			"width": 140,
+			"height": 160
+		},
+		"s02_t2": {
+			"type": "image",
+			"path": "image/s02_t2.jpg",
+			"width": 1280,
+			"height": 696
+		},
+		"s02_t3": {
+			"type": "image",
+			"path": "image/s02_t3.jpg",
+			"width": 160,
+			"height": 134
+		},
+		"s03_bad": {
+			"type": "image",
+			"path": "image/s03_bad.jpg",
+			"width": 718,
+			"height": 564
+		},
+		"s03_bg": {
+			"type": "image",
+			"path": "image/s03_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"s03_e01": {
+			"type": "image",
+			"path": "image/s03_e01.jpg",
+			"width": 184,
+			"height": 160
+		},
+		"s03_e02": {
+			"type": "image",
+			"path": "image/s03_e02.jpg",
+			"width": 290,
+			"height": 282
+		},
+		"s03_e03": {
+			"type": "image",
+			"path": "image/s03_e03.jpg",
+			"width": 246,
+			"height": 148
+		},
+		"s03_e04": {
+			"type": "image",
+			"path": "image/s03_e04.jpg",
+			"width": 162,
+			"height": 304
+		},
+		"s03_e05": {
+			"type": "image",
+			"path": "image/s03_e05.jpg",
+			"width": 346,
+			"height": 328
+		},
+		"s03_e06": {
+			"type": "image",
+			"path": "image/s03_e06.jpg",
+			"width": 178,
+			"height": 114
+		},
+		"s03_e07": {
+			"type": "image",
+			"path": "image/s03_e07.jpg",
+			"width": 390,
+			"height": 428
+		},
+		"s03_e08": {
+			"type": "image",
+			"path": "image/s03_e08.jpg",
+			"width": 368,
+			"height": 384
+		},
+		"s03_e09": {
+			"type": "image",
+			"path": "image/s03_e09.jpg",
+			"width": 354,
+			"height": 236
+		},
+		"s03_e10": {
+			"type": "image",
+			"path": "image/s03_e10.jpg",
+			"width": 286,
+			"height": 128
+		},
+		"s03_good": {
+			"type": "image",
+			"path": "image/s03_good.jpg",
+			"width": 196,
+			"height": 330
+		},
+		"s03_t1": {
+			"type": "image",
+			"path": "image/s03_t1.jpg",
+			"width": 274,
+			"height": 326
+		},
+		"s03_t2": {
+			"type": "image",
+			"path": "image/s03_t2.jpg",
+			"width": 252,
+			"height": 142
+		},
+		"s03_t3": {
+			"type": "image",
+			"path": "image/s03_t3.jpg",
+			"width": 118,
+			"height": 108
+		},
+		"s04_bad": {
+			"type": "image",
+			"path": "image/s04_bad.jpg",
+			"width": 260,
+			"height": 248
+		},
+		"s04_bg": {
+			"type": "image",
+			"path": "image/s04_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"s04_e01": {
+			"type": "image",
+			"path": "image/s04_e01.jpg",
+			"width": 290,
+			"height": 208
+		},
+		"s04_e02": {
+			"type": "image",
+			"path": "image/s04_e02.jpg",
+			"width": 636,
+			"height": 260
+		},
+		"s04_e03": {
+			"type": "image",
+			"path": "image/s04_e03.jpg",
+			"width": 344,
+			"height": 322
+		},
+		"s04_e04": {
+			"type": "image",
+			"path": "image/s04_e04.jpg",
+			"width": 164,
+			"height": 228
+		},
+		"s04_e05": {
+			"type": "image",
+			"path": "image/s04_e05.jpg",
+			"width": 80,
+			"height": 208
+		},
+		"s04_e06": {
+			"type": "image",
+			"path": "image/s04_e06.jpg",
+			"width": 284,
+			"height": 280
+		},
+		"s04_e07": {
+			"type": "image",
+			"path": "image/s04_e07.jpg",
+			"width": 286,
+			"height": 168
+		},
+		"s04_e08": {
+			"type": "image",
+			"path": "image/s04_e08.jpg",
+			"width": 724,
+			"height": 222
+		},
+		"s04_e09": {
+			"type": "image",
+			"path": "image/s04_e09.jpg",
+			"width": 280,
+			"height": 222
+		},
+		"s04_e10": {
+			"type": "image",
+			"path": "image/s04_e10.jpg",
+			"width": 204,
+			"height": 322
+		},
+		"s04_good": {
+			"type": "image",
+			"path": "image/s04_good.jpg",
+			"width": 384,
+			"height": 434
+		},
+		"s04_t1": {
+			"type": "image",
+			"path": "image/s04_t1.jpg",
+			"width": 422,
+			"height": 160
+		},
+		"s04_t2": {
+			"type": "image",
+			"path": "image/s04_t2.jpg",
+			"width": 68,
+			"height": 84
+		},
+		"s04_t3": {
+			"type": "image",
+			"path": "image/s04_t3.jpg",
+			"width": 72,
+			"height": 68
+		},
+		"s05_bad": {
+			"type": "image",
+			"path": "image/s05_bad.jpg",
+			"width": 426,
+			"height": 416
+		},
+		"s05_bg": {
+			"type": "image",
+			"path": "image/s05_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"s05_e01": {
+			"type": "image",
+			"path": "image/s05_e01.jpg",
+			"width": 348,
+			"height": 440
+		},
+		"s05_e02": {
+			"type": "image",
+			"path": "image/s05_e02.jpg",
+			"width": 218,
+			"height": 176
+		},
+		"s05_e03": {
+			"type": "image",
+			"path": "image/s05_e03.jpg",
+			"width": 160,
+			"height": 158
+		},
+		"s05_e04": {
+			"type": "image",
+			"path": "image/s05_e04.jpg",
+			"width": 184,
+			"height": 266
+		},
+		"s05_e05": {
+			"type": "image",
+			"path": "image/s05_e05.jpg",
+			"width": 262,
+			"height": 374
+		},
+		"s05_e06": {
+			"type": "image",
+			"path": "image/s05_e06.jpg",
+			"width": 220,
+			"height": 312
+		},
+		"s05_e07": {
+			"type": "image",
+			"path": "image/s05_e07.jpg",
+			"width": 408,
+			"height": 270
+		},
+		"s05_e08": {
+			"type": "image",
+			"path": "image/s05_e08.jpg",
+			"width": 220,
+			"height": 202
+		},
+		"s05_e09": {
+			"type": "image",
+			"path": "image/s05_e09.jpg",
+			"width": 144,
+			"height": 148
+		},
+		"s05_e10": {
+			"type": "image",
+			"path": "image/s05_e10.jpg",
+			"width": 138,
+			"height": 112
+		},
+		"s05_good": {
+			"type": "image",
+			"path": "image/s05_good.jpg",
+			"width": 164,
+			"height": 264
+		},
+		"s05_t1": {
+			"type": "image",
+			"path": "image/s05_t1.jpg",
+			"width": 124,
+			"height": 154
+		},
+		"s05_t2": {
+			"type": "image",
+			"path": "image/s05_t2.jpg",
+			"width": 98,
+			"height": 36
+		},
+		"s05_t3": {
+			"type": "image",
+			"path": "image/s05_t3.jpg",
+			"width": 84,
+			"height": 166
+		},
+		"s06_bad": {
+			"type": "image",
+			"path": "image/s06_bad.jpg",
+			"width": 366,
+			"height": 644
+		},
+		"s06_bg": {
+			"type": "image",
+			"path": "image/s06_bg.jpg",
+			"width": 1280,
+			"height": 720
+		},
+		"s06_e01": {
+			"type": "image",
+			"path": "image/s06_e01.jpg",
+			"width": 150,
+			"height": 136
+		},
+		"s06_e02": {
+			"type": "image",
+			"path": "image/s06_e02.jpg",
+			"width": 174,
+			"height": 194
+		},
+		"s06_e03": {
+			"type": "image",
+			"path": "image/s06_e03.jpg",
+			"width": 166,
+			"height": 258
+		},
+		"s06_e04": {
+			"type": "image",
+			"path": "image/s06_e04.jpg",
+			"width": 180,
+			"height": 454
+		},
+		"s06_e05": {
+			"type": "image",
+			"path": "image/s06_e05.jpg",
+			"width": 334,
+			"height": 408
+		},
+		"s06_e06": {
+			"type": "image",
+			"path": "image/s06_e06.jpg",
+			"width": 170,
+			"height": 172
+		},
+		"s06_e07": {
+			"type": "image",
+			"path": "image/s06_e07.jpg",
+			"width": 526,
+			"height": 210
+		},
+		"s06_e08": {
+			"type": "image",
+			"path": "image/s06_e08.jpg",
+			"width": 280,
+			"height": 198
+		},
+		"s06_e09": {
+			"type": "image",
+			"path": "image/s06_e09.jpg",
+			"width": 342,
+			"height": 466
+		},
+		"s06_e10": {
+			"type": "image",
+			"path": "image/s06_e10.jpg",
+			"width": 198,
+			"height": 278
+		},
+		"s06_good": {
+			"type": "image",
+			"path": "image/s06_good.jpg",
+			"width": 318,
+			"height": 438
+		},
+		"s06_t1": {
+			"type": "image",
+			"path": "image/s06_t1.jpg",
+			"width": 120,
+			"height": 190
+		},
+		"s06_t2": {
+			"type": "image",
+			"path": "image/s06_t2.jpg",
+			"width": 296,
+			"height": 214
+		},
+		"s06_t3": {
+			"type": "image",
+			"path": "image/s06_t3.jpg",
+			"width": 264,
+			"height": 172
+		},
+		"scenes": {
+			"type": "script",
+			"path": "script/scenes.js",
+			"global": true
 		}
 	},
 	"environment": {
