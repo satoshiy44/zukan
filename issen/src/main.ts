@@ -1,9 +1,9 @@
 import { GameMainParameterObject } from "./parameterObject";
 import { SCENE_BOXES } from "./scenes";
 
-// ======== ピンチ0.5秒 ========
+// ======== ピンチ1秒 ========
 // 写真の場面のどこかで、急にトラブルが起きる。その瞬間に画面をタップしてピンチを救う。
-// 0.5秒以内なら成功(GOOD!!)、遅いと失敗(目玉が飛び出る)。999,999点から、かかった時間に比例して減点。
+// 1秒以内なら成功(GOOD!!)、遅いと失敗(目玉が飛び出る)。999,999点から、かかった時間に比例して減点。
 // 事件の前に押す・罠(危なくない変化)で押す・速すぎる(予測)と、フライング。
 const W = 1280;
 const H = 720;
@@ -12,12 +12,12 @@ const INTRO_SEC = 6.5; // はじめの説明
 const READY_SEC = 1.6; // 「一本目」の表示(画面は暗い)
 const FADE_SEC = 0.35; // 場面がうかび上がる時間
 const SHOW_SEC = 3.4; // 1本ごとの結果表示
-const LATE_SEC = 0.5; // 事件からこれだけ押さないと「見のがし」(最大の減点)
-const GOOD_MS = 500; // これ以内なら成功
+const LATE_SEC = 1.0; // 事件からこれだけ押さないと「見のがし」(最大の減点)
+const GOOD_MS = 1000; // これ以内なら成功
 const ANTICIPATE_MS = 100; // これより速いのは見てからではない(予測のフライング)
-const PENALTY_MS = 500; // フライング・見のがしは、この秒数として合計に入れる
+const PENALTY_MS = 1000; // フライング・見のがしは、この秒数として合計に入れる
 const START_SCORE = 999999; // 持ち点。ここから減点していく
-const MAX_LOSS = 333333; // 1本で引かれる最大の点(0.5秒・フライング・見のがし)
+const MAX_LOSS = 333333; // 1本で引かれる最大の点(1秒・フライング・見のがし)
 const SE_VOL = 0.9;
 const ZOOM = 1.35; // 変化した場所へのズームの倍率(少しだけ)
 const ZOOM_SEC = 0.6; // ズームにかける時間
@@ -123,11 +123,11 @@ export function main(param: GameMainParameterObject): void {
 				e.opacity = o; e.modified();
 			}
 		};
-		const titleL = label(fBigY, 120, W / 2, 190, "ピンチ0.5秒");
+		const titleL = label(fBigY, 120, W / 2, 190, "ピンチ1秒");
 		const rule1 = label(fW, 40, W / 2, 360, "写真のどこかで、急にトラブルが起きる！");
-		const rule2 = label(fY, 40, W / 2, 430, "起きた瞬間に、画面のどこでもタップ！ 0.5秒以内で GOOD!!");
+		const rule2 = label(fY, 40, W / 2, 430, "起きた瞬間に、画面のどこでもタップ！ 1秒以内で GOOD!!");
 		const rule3 = label(fG, 32, W / 2, 500, "速いほど減点が少ない。起きる前に押すと フライング");
-		const rule4 = label(fG, 32, W / 2, 555, "持ち点 999,999。おそいほど減点、0.5秒こえると -333,333！");
+		const rule4 = label(fG, 32, W / 2, 555, "持ち点 999,999。おそいほど減点、1秒こえると -333,333！");
 		const introLs = [titleL, rule1, rule2, rule3, rule4];
 		// 結果の文字は画面の下にまとめる(主役の顔にかぶらないように)
 		const bigL = label(fBigW, 100, W / 2, H - 185, "");
@@ -152,7 +152,6 @@ export function main(param: GameMainParameterObject): void {
 		// ======== 状態 ========
 		let phase: Phase = "intro";
 		let phaseT = 0;
-		let tick = 0; // 毎フレーム1ずつふえる(タイムはこれで測る)
 		let round = 0;
 		let cur = picks[0];
 		let ev = "e01";
@@ -161,7 +160,9 @@ export function main(param: GameMainParameterObject): void {
 		let trapIdx = 0;
 		let trapOn = ""; // いま出ている罠
 		let trapT = 0;
-		let litTick = 0;
+		// 変化が出た時刻(実際の時計)。コマ数で数えると、処理がつまったときに実際より早く進むことがあるため
+		let litAt = 0;
+		const now = (): number => Date.now();
 		let tapped = false;
 		let shakeT = -1;
 		let zoomT = -1; // 変化した場所へのズーム
@@ -169,7 +170,7 @@ export function main(param: GameMainParameterObject): void {
 		const recs: Rec[] = [];
 
 		const fmt = (ms: number): string => (ms / 1000).toFixed(3);
-		// 減点: かかった時間に比例。0.5秒で 333333 点(0.2秒なら 133333 点)
+		// 減点: かかった時間に比例。1秒で 333333 点(0.3秒なら 100000 点)
 		const lossOf = (ms: number): number => Math.min(MAX_LOSS, Math.round(ms * MAX_LOSS / (LATE_SEC * 1000)));
 		let score = START_SCORE;
 		let shown = START_SCORE; // 表示中の点(減っていく動き)
@@ -196,6 +197,9 @@ export function main(param: GameMainParameterObject): void {
 			if (round > 0) layers[picks[round - 1]].hide();
 			cur = picks[round];
 			hideAll(cur);
+			// 画像は初めて表示するときに読みこみ(デコード)の時間がかかり、変化が遅れて見えることがある。
+			// 黒い幕(shade)の下で、この場面の切り抜きを全部いちど描いておく
+			Object.keys(patches[cur]).forEach((k) => patches[cur][k].show());
 			layers[cur].show();
 			zoomT = -1; shakeT = -1;
 			placeLayer(1, 0);
@@ -210,6 +214,7 @@ export function main(param: GameMainParameterObject): void {
 		};
 		const startWait = (): void => {
 			phase = "wait"; phaseT = 0;
+			hideAll(cur);
 			clearText();
 			ev = EVENTS[Math.floor(rand() * EVENTS.length)];
 			waitSec = 2.4 + rand() * 3.4 + round * 0.6;
@@ -289,7 +294,7 @@ export function main(param: GameMainParameterObject): void {
 				shakeT = 0;
 				setText(bigL, "OH NO!!");
 				bigL.font = fBigR; bigL.invalidate();
-				setText(subL, "おそかった…(0.5秒以内で GOOD!!)");
+				setText(subL, "おそかった…(1秒以内で GOOD!!)");
 				se("foul", 0.8);
 				record({ scene: cur, ms, kind: "slow", loss });
 				startZoom();
@@ -317,7 +322,7 @@ export function main(param: GameMainParameterObject): void {
 			add(label(fW, 44, W / 2, 375, "合計 " + fmt(totalMs()) + " 秒"));
 			add(label(fBigY, 100, W / 2, 480, comma(score) + " 点"));
 			add(label(fY, 52, W / 2, 600, "称号：" + rank()));
-			add(label(fG, 26, W / 2, 680, "999,999点から減点。0.5秒をこえる・フライングは -333,333点"));
+			add(label(fG, 26, W / 2, 680, "999,999点から減点。1秒をこえる・フライングは -333,333点"));
 			g.game.vars.gameState.score = score;
 		};
 
@@ -328,7 +333,7 @@ export function main(param: GameMainParameterObject): void {
 				foul(trapOn ? "それは危なくない動き(罠)" : "まだ何も起きていない");
 			} else if (phase === "lit") {
 				// タップはこのフレームの更新の前に届く。事件が出てからのフレーム数でタイムを出す
-				const ms = Math.round((tick + 1 - litTick) * 1000 / fps);
+				const ms = Math.min(PENALTY_MS, now() - litAt);
 				if (ms < ANTICIPATE_MS) foul("速すぎ(見る前に押した)");
 				else hit(ms);
 			}
@@ -336,7 +341,6 @@ export function main(param: GameMainParameterObject): void {
 
 		// ======== 毎フレーム ========
 		scene.onUpdate.add(() => {
-			tick++;
 			phaseT += dt;
 			// 左上の点: 実際の点まで、すばやく減っていく
 			if (shown !== score) {
@@ -399,11 +403,11 @@ export function main(param: GameMainParameterObject): void {
 					}
 					// 事件が起きる(音は鳴らさない。目だけで勝負)
 					phase = "lit"; phaseT = 0;
-					litTick = tick;
+					litAt = now();
 					patches[cur][ev].show();
 				}
 			} else if (phase === "lit") {
-				if (phaseT >= LATE_SEC) {
+				if (now() - litAt >= LATE_SEC * 1000) {
 					tapped = true;
 					patches[cur].bad.show();
 					shakeT = 0;
@@ -414,7 +418,7 @@ export function main(param: GameMainParameterObject): void {
 					se("foul", 0.6);
 					record({ scene: cur, ms: PENALTY_MS, kind: "miss", loss: MAX_LOSS });
 					startZoom();
-					setText(timeL, "0.5秒をすぎた　-" + comma(MAX_LOSS) + " 点");
+					setText(timeL, "1秒をすぎた　-" + comma(MAX_LOSS) + " 点");
 				}
 			} else if (phase === "show") {
 				setOp(red, Math.max(0, red.opacity - dt * 1.2));
