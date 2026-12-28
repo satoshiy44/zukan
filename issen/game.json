@@ -8,7 +8,7 @@
 			"type": "audio",
 			"path": "audio/bgm",
 			"systemId": "music",
-			"duration": 8000,
+			"duration": 16000,
 			"hint": {
 				"extensions": [
 					".aac",
@@ -21,19 +21,7 @@
 			"type": "audio",
 			"path": "audio/se_best",
 			"systemId": "sound",
-			"duration": 1440,
-			"hint": {
-				"extensions": [
-					".aac",
-					".ogg"
-				]
-			}
-		},
-		"se_drum": {
-			"type": "audio",
-			"path": "audio/se_drum",
-			"systemId": "sound",
-			"duration": 350,
+			"duration": 1010,
 			"hint": {
 				"extensions": [
 					".aac",
@@ -45,7 +33,7 @@
 			"type": "audio",
 			"path": "audio/se_foul",
 			"systemId": "sound",
-			"duration": 465,
+			"duration": 550,
 			"hint": {
 				"extensions": [
 					".aac",
@@ -57,7 +45,7 @@
 			"type": "audio",
 			"path": "audio/se_good",
 			"systemId": "sound",
-			"duration": 1040,
+			"duration": 700,
 			"hint": {
 				"extensions": [
 					".aac",
@@ -69,7 +57,7 @@
 			"type": "audio",
 			"path": "audio/se_kan",
 			"systemId": "sound",
-			"duration": 200,
+			"duration": 280,
 			"hint": {
 				"extensions": [
 					".aac",
@@ -81,7 +69,7 @@
 			"type": "audio",
 			"path": "audio/se_result",
 			"systemId": "sound",
-			"duration": 2200,
+			"duration": 2880,
 			"hint": {
 				"extensions": [
 					".aac",
@@ -93,7 +81,7 @@
 			"type": "audio",
 			"path": "audio/se_slash",
 			"systemId": "sound",
-			"duration": 830,
+			"duration": 530,
 			"hint": {
 				"extensions": [
 					".aac",
@@ -708,6 +696,30 @@
 			"type": "script",
 			"path": "script/scenes.js",
 			"global": true
+		},
+		"se_round": {
+			"type": "audio",
+			"path": "audio/se_round",
+			"systemId": "sound",
+			"duration": 760,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_start": {
+			"type": "audio",
+			"path": "audio/se_start",
+			"systemId": "sound",
+			"duration": 2320,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
 		}
 	},
 	"environment": {

@@ -12,16 +12,19 @@ const INTRO_SEC = 6.5; // はじめの説明
 const READY_SEC = 1.6; // 「一本目」の表示(画面は暗い)
 const FADE_SEC = 0.35; // 場面がうかび上がる時間
 const SHOW_SEC = 3.4; // 1本ごとの結果表示
-const LATE_SEC = 2.0; // 事件からこれだけ押さないと「見のがし」
+const LATE_SEC = 0.5; // 事件からこれだけ押さないと「見のがし」(最大の減点)
 const GOOD_MS = 200; // これ以内なら成功
 const ANTICIPATE_MS = 100; // これより速いのは見てからではない(予測のフライング)
-const PENALTY_MS = 2000; // フライング・見のがしは、この秒数として合計に入れる
+const PENALTY_MS = 500; // フライング・見のがしは、この秒数として合計に入れる
+const START_SCORE = 999999; // 持ち点。ここから減点していく
+const MAX_LOSS = 333333; // 1本で引かれる最大の点(0.5秒・フライング・見のがし)
 const SE_VOL = 0.9;
-const BGM_VOL = 0.35;
+const BGM_VOL = 0.5;
 const ROUND_NAME = ["一本目", "二本目", "三本目"];
 const SCENE_NAME: { [s: string]: string } = {
 	"01": "オフィス", "02": "裏庭のバーベキュー", "03": "ダイナー", "04": "結婚式", "05": "美術館", "06": "感謝祭のディナー"
 };
+const comma0 = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const SCENES = Object.keys(SCENE_BOXES).sort();
 const EVENTS = ["e01", "e02", "e03", "e04", "e05", "e06", "e07", "e08", "e09", "e10"];
 const TRAPS = ["t1", "t2", "t3"];
@@ -29,7 +32,7 @@ const TRAPS = ["t1", "t2", "t3"];
 interface Trap { at: number; key: string; }
 type Phase = "intro" | "ready" | "wait" | "lit" | "show" | "result";
 // kind: good(成功) / slow(遅い) / foul(フライング) / miss(見のがし)
-interface Rec { scene: string; ms: number; kind: string; pts: number; }
+interface Rec { scene: string; ms: number; kind: string; loss: number; }
 
 export function main(param: GameMainParameterObject): void {
 	const rand = (): number => param.random.generate();
@@ -46,7 +49,8 @@ export function main(param: GameMainParameterObject): void {
 	});
 	const scene = new g.Scene({
 		game: g.game,
-		assetIds: ["bgm", "se_kan", "se_slash", "se_foul", "se_good", "se_best", "se_drum", "se_result", "se_tick"].concat(imageIds)
+		assetIds: [
+			"bgm", "se_kan", "se_slash", "se_foul", "se_good", "se_best", "se_round", "se_start", "se_result", "se_tick"].concat(imageIds)
 	});
 	// ランキングモードでは g.game.vars.gameState.score をスコアとして扱う
 	g.game.vars.gameState = { score: 0 };
@@ -58,6 +62,7 @@ export function main(param: GameMainParameterObject): void {
 		};
 		const bgm = scene.asset.getAudioById("bgm").play();
 		bgm.changeVolume(BGM_VOL);
+		se("start", 0.9);
 
 		// ======== 画面 ========
 		scene.append(new g.FilledRect({ scene, cssColor: "#000000", width: W, height: H }));
@@ -120,7 +125,7 @@ export function main(param: GameMainParameterObject): void {
 		const rule1 = label(fW, 40, W / 2, 360, "写真のどこかで、急にトラブルが起きる！");
 		const rule2 = label(fY, 40, W / 2, 430, "起きた瞬間に、画面のどこでもタップ！ 0.2秒以内で GOOD!!");
 		const rule3 = label(fG, 32, W / 2, 500, "起きる前に押す・危なくない変化で押すと フライング");
-		const rule4 = label(fG, 32, W / 2, 555, "3本勝負。合計の秒数とスコアで勝負！");
+		const rule4 = label(fG, 32, W / 2, 555, "持ち点 999,999。おそいほど減点、0.5秒こえると -333,333！");
 		const introLs = [titleL, rule1, rule2, rule3, rule4];
 		// 結果の文字は画面の下にまとめる(主役の顔にかぶらないように)
 		const bigL = label(fBigW, 100, W / 2, H - 185, "");
@@ -129,10 +134,17 @@ export function main(param: GameMainParameterObject): void {
 		// 「一本目」など、暗い画面で出す文字
 		const midL = label(fBigW, 110, W / 2, H / 2 - 30, "");
 		const midSubL = label(fW, 40, W / 2, H / 2 + 60, "");
-		const topL = new g.Label({ scene, font: fTop, fontSize: 28, text: "", x: 20, y: 12 });
+		const topL = new g.Label({ scene, font: fTop, fontSize: 28, text: "", x: W / 2, y: 12, anchorX: 0.5, anchorY: 0 });
 		scene.append(topL);
 		const hintL = new g.Label({ scene, font: fTop, fontSize: 28, text: "", x: W - 20, y: 12, anchorX: 1, anchorY: 0 });
 		scene.append(hintL);
+		// 左上の持ち点と、引かれた点
+		const fScore = font("#ffe040", "#000000", 8);
+		const scoreL = new g.Label({ scene, font: fScore, fontSize: 56, text: comma0(START_SCORE), x: 18, y: 54 });
+		scene.append(scoreL);
+		const lossL = new g.Label({ scene, font: fBigR, fontSize: 40, text: "", x: 24, y: 116, opacity: 0 });
+		scene.append(lossL);
+		let lossT = -1;
 		const resultEs: g.E[] = [];
 
 		// ======== 状態 ========
@@ -153,8 +165,11 @@ export function main(param: GameMainParameterObject): void {
 		const recs: Rec[] = [];
 
 		const fmt = (ms: number): string => (ms / 1000).toFixed(3);
-		const ptsOf = (ms: number): number => Math.max(0, 2000 - ms * 5); // 0.2秒で1000点、0.1秒で1500点、0.4秒で0点
-		const total = (): number => recs.reduce((a, r) => a + r.pts, 0);
+		// 減点: かかった時間に比例。0.5秒で 333333 点(0.2秒なら 133333 点)
+		const lossOf = (ms: number): number => Math.min(MAX_LOSS, Math.round(ms * MAX_LOSS / (LATE_SEC * 1000)));
+		let score = START_SCORE;
+		let shown = START_SCORE; // 表示中の点(減っていく動き)
+		const comma = comma0;
 		const totalMs = (): number => recs.reduce((a, r) => a + r.ms, 0);
 		const hideAll = (s: string): void => {
 			Object.keys(patches[s]).forEach((k) => patches[s][k].hide());
@@ -165,9 +180,9 @@ export function main(param: GameMainParameterObject): void {
 		};
 		const rank = (): string => {
 			const good = recs.filter((r) => r.kind === "good").length;
-			if (good === 3) return "伝説のヒーロー";
-			if (good === 2) return "街のヒーロー";
-			if (good === 1) return "見習いヒーロー";
+			if (score >= 800000) return "伝説のヒーロー";
+			if (good >= 2 || score >= 600000) return "街のヒーロー";
+			if (good === 1 || score >= 400000) return "見習いヒーロー";
 			if (recs.every((r) => r.kind === "foul" || r.kind === "miss")) return "うっかりさん";
 			return "おしい！";
 		};
@@ -185,7 +200,7 @@ export function main(param: GameMainParameterObject): void {
 			setText(topL, (round + 1) + " / " + ROUNDS + "　" + SCENE_NAME[cur]);
 			setOp(topBar, 0.45);
 			setText(hintL, "");
-			se("drum", 0.8);
+			se("round", 0.8);
 		};
 		const startWait = (): void => {
 			phase = "wait"; phaseT = 0;
@@ -215,7 +230,11 @@ export function main(param: GameMainParameterObject): void {
 		const record = (r: Rec): void => {
 			recs.push(r);
 			phase = "show"; phaseT = 0;
-			g.game.vars.gameState.score = total();
+			// タップした瞬間に減点
+			score = Math.max(0, score - r.loss);
+			g.game.vars.gameState.score = score;
+			setText(lossL, "-" + comma(r.loss));
+			lossT = 0; setOp(lossL, 1);
 			setText(hintL, "");
 		};
 		const foul = (why: string): void => {
@@ -226,12 +245,12 @@ export function main(param: GameMainParameterObject): void {
 			setText(subL, why);
 			setOp(band, 0.55);
 			se("foul");
-			record({ scene: cur, ms: PENALTY_MS, kind: "foul", pts: 0 });
-			setText(timeL, "記録なし(2.000秒あつかい)　+0点");
+			record({ scene: cur, ms: PENALTY_MS, kind: "foul", loss: MAX_LOSS });
+			setText(timeL, "-" + comma(MAX_LOSS) + " 点");
 		};
 		const hit = (ms: number): void => {
 			tapped = true;
-			const pts = ptsOf(ms);
+			const loss = lossOf(ms);
 			if (ms <= GOOD_MS) {
 				// ピンチを救った: 事件が消えて、主役が親指を立てる
 				patches[cur][ev].hide();
@@ -239,20 +258,20 @@ export function main(param: GameMainParameterObject): void {
 				setText(bigL, "GOOD!!");
 				bigL.font = fBigY; bigL.invalidate();
 				setText(subL, "ナイス！ ピンチを救った！");
-				se("slash"); se("best", 0.8);
-				record({ scene: cur, ms, kind: "good", pts });
+				se("slash"); se("good", 0.8);
+				record({ scene: cur, ms, kind: "good", loss });
 			} else {
 				// 間にあわなかった: 主役の目玉が飛び出る
 				patches[cur].bad.show();
 				shakeT = 0;
 				setText(bigL, "OH NO!!");
 				bigL.font = fBigR; bigL.invalidate();
-				setText(subL, "おそかった…(0.2秒以内で成功)");
+				setText(subL, "おそかった…(0.2秒以内で GOOD!!)");
 				se("foul", 0.8);
-				record({ scene: cur, ms, kind: "slow", pts });
+				record({ scene: cur, ms, kind: "slow", loss });
 			}
 			setOp(band, 0.45);
-			setText(timeL, fmt(ms) + " 秒　+" + pts + "点");
+			setText(timeL, fmt(ms) + " 秒　-" + comma(loss) + " 点");
 		};
 
 		const showResult = (): void => {
@@ -260,7 +279,7 @@ export function main(param: GameMainParameterObject): void {
 			layers[cur].show();
 			setOp(shade, 0.8); setOp(red, 0); setOp(topBar, 0);
 			clearText();
-			setText(topL, ""); setText(hintL, "");
+			setText(topL, ""); setText(hintL, ""); setText(scoreL, ""); setText(lossL, "");
 			se("result");
 			const add = (l: g.E): void => {
 				l.opacity = 0; l.modified(); resultEs.push(l);
@@ -269,13 +288,13 @@ export function main(param: GameMainParameterObject): void {
 			const kindName: { [k: string]: string } = { good: "GOOD!!", slow: "OH NO", foul: "フライング", miss: "見のがし" };
 			recs.forEach((r, i) => {
 				add(label(r.kind === "good" ? fY : fG, 36, W / 2, 160 + i * 56,
-					ROUND_NAME[i] + "　" + SCENE_NAME[r.scene] + "　" + fmt(r.ms) + " 秒　" + kindName[r.kind] + "　+" + r.pts + "点"));
+					ROUND_NAME[i] + "　" + SCENE_NAME[r.scene] + "　" + fmt(r.ms) + " 秒　" + kindName[r.kind] + "　-" + comma(r.loss) + "点"));
 			});
 			add(label(fW, 44, W / 2, 375, "合計 " + fmt(totalMs()) + " 秒"));
-			add(label(fBigY, 100, W / 2, 480, total() + " 点"));
+			add(label(fBigY, 100, W / 2, 480, comma(score) + " 点"));
 			add(label(fY, 52, W / 2, 600, "称号：" + rank()));
-			add(label(fG, 26, W / 2, 680, "フライング・見のがしは 2.000 秒として合計"));
-			g.game.vars.gameState.score = total();
+			add(label(fG, 26, W / 2, 680, "999,999点から減点。フライング・見のがしは 0.500 秒・-333,333点"));
+			g.game.vars.gameState.score = score;
 		};
 
 		// ======== 入力(画面のどこでもOK) ========
@@ -295,6 +314,17 @@ export function main(param: GameMainParameterObject): void {
 		scene.onUpdate.add(() => {
 			tick++;
 			phaseT += dt;
+			// 左上の点: 実際の点まで、すばやく減っていく
+			if (shown !== score) {
+				shown = Math.max(score, shown - Math.max(1, Math.ceil((shown - score) * 0.18)));
+			}
+			if (phase !== "result") setText(scoreL, comma(shown));
+			if (lossT >= 0) {
+				lossT += dt;
+				lossL.y = 116 + lossT * 20; lossL.modified();
+				setOp(lossL, Math.max(0, 1 - Math.max(0, lossT - 1.4) / 0.4));
+				if (lossT >= 1.8) lossT = -1;
+			}
 			// 失敗のときの画面のゆれ
 			if (shakeT >= 0) {
 				shakeT += dt;
@@ -352,8 +382,8 @@ export function main(param: GameMainParameterObject): void {
 					setText(subL, "ここで起きていました");
 					setOp(band, 0.45);
 					se("foul", 0.6);
-					record({ scene: cur, ms: PENALTY_MS, kind: "miss", pts: 0 });
-					setText(timeL, "記録なし(2.000秒あつかい)　+0点");
+					record({ scene: cur, ms: PENALTY_MS, kind: "miss", loss: MAX_LOSS });
+					setText(timeL, "0.5秒をすぎた　-" + comma(MAX_LOSS) + " 点");
 				}
 			} else if (phase === "show") {
 				setOp(red, Math.max(0, red.opacity - dt * 1.2));

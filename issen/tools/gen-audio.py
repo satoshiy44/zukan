@@ -1,4 +1,4 @@
-"""一閃の効果音・BGM: 波形を合成して WAV を作り、ffmpeg で .ogg / .aac に変換する。
+"""ピンチ0.2秒の効果音・BGM: 波形を合成して WAV を作り、ffmpeg で .ogg / .aac に変換する。
 使い方: python3 tools/gen-audio.py
 """
 import math
@@ -192,39 +192,106 @@ def place(track, buf, at):
 
 
 
-# ======== BGM: 静かな緊張感(低いうなりと風の音、8秒でループ) ========
-LOOP = 8.0
-n = int(LOOP * SR)
-X = int(0.6 * SR)
-# 風: すこし長めに作り、はみ出たぶんを頭に重ねてつなぎ目をなくす
-wind = lowpass(lowpass([random.uniform(-1, 1) for _ in range(n + X)], 0.05), 0.08)
-for i in range(X):
-    k = i / X
-    wind[i] = wind[i] * k + wind[n + i] * (1 - k)
-wind = wind[:n]
-bgm = []
-for i in range(n):
-    t = i / SR
-    # 周期が LOOP でわり切れる周波数・ゆれにして、つなぎ目が切れないようにする
-    lfo = 0.5 + 0.5 * math.sin(2 * math.pi * t / LOOP)
-    drone = 0.5 * math.sin(2 * math.pi * 55 * t) + 0.35 * math.sin(2 * math.pi * 82.5 * t) + 0.12 * math.sin(2 * math.pi * 110.25 * t)
-    bgm.append(drone * (0.55 + 0.25 * lfo) + wind[i] * 6 * (0.3 + 0.7 * lfo))
-save("bgm", bgm, 0.55)
-
-# ======== 効果音 ========
-def wood(freq, vol=0.6):
-    """拍子木: かたい木のカン"""
-    return mix(tone(freq, 0.09, "tri", vol, 0.0005, 0.09), tone(freq * 2.7, 0.05, "sin", vol * 0.4, 0.0005, 0.05),
-               [v * 0.5 for v in noise(0.02, vol, 3.0)])
+# ======== 楽器(アメリカのホームコメディ風) ========
+def pluck(freq, dur, vol=0.4):
+    """ピチカートのベース: はじいてすぐ減る"""
+    out = []
+    for i in range(int(dur * SR)):
+        t = i / SR
+        v = osc("tri", freq * t) + 0.3 * math.sin(2 * math.pi * freq * 2 * t)
+        out.append(v * math.exp(-t * 9) * vol * min(1, t / 0.003))
+    return lowpass(out, 0.35)
 
 
-save("se_kan", mix(wood(1650, 0.7), wood(1600, 0.6), offsets=[0, 0.11]))
-slash_n = noise(0.35, 1.0, 1.6)
-slash_hp = [a - b for a, b in zip(slash_n, lowpass(slash_n, 0.35))]
-save("se_slash", mix(slash_hp, sweep(0.18, 2600, 900, "sin", 0.25), bell(2350, 0.8, 0.22), bell(3520, 0.6, 0.1), offsets=[0, 0, 0.03, 0.03]))
-save("se_foul", mix(sweep(0.45, 180, 70, "sq", 0.25), sweep(0.45, 186, 72, "sq", 0.2), offsets=[0, 0.015]))
-save("se_good", mix(*[koto(note(m), 0.9, 0.3) for m in (69, 76, 81)], offsets=[0, 0.07, 0.14]))
-save("se_best", mix(*[bell(note(m), 1.2, 0.22) for m in (81, 86, 88, 93)], offsets=[0, 0.08, 0.16, 0.24]))
-save("se_drum", taiko(1.0))
-save("se_result", mix(taiko(1.0), taiko(0.8), bell(note(69), 2.0, 0.3), bell(note(76), 2.0, 0.22), offsets=[0, 0.18, 0.18, 0.2]))
+def marimba(freq, dur, vol=0.3):
+    out = []
+    for i in range(int(dur * SR)):
+        t = i / SR
+        v = math.sin(2 * math.pi * freq * t) + 0.25 * math.sin(2 * math.pi * freq * 3.98 * t) * math.exp(-t * 30)
+        out.append(v * math.exp(-t * 8) * vol * min(1, t / 0.002))
+    return out
+
+
+def brass(freq, dur, vol=0.3):
+    """金管: ふたつのノコギリ波を少しずらして、なめらかにする"""
+    out = []
+    for i in range(int(dur * SR)):
+        t = i / SR
+        f = freq * (1 + 0.006 * math.sin(2 * math.pi * 5 * t) * min(1, t / 0.2))
+        v = osc("saw", f * t) + osc("saw", f * 1.004 * t + 0.3)
+        e = min(1, t / 0.025) * (0.75 + 0.25 * math.exp(-t * 6)) * max(0.0, min(1, (dur - t) / 0.06))
+        out.append(v * e * vol * 0.5)
+    return lowpass(lowpass(out, 0.3), 0.4)
+
+
+def cymbal(dur=1.2, vol=0.25):
+    x = noise(dur, vol, 2.0)
+    lp = lowpass(x, 0.5)
+    return [a - b for a, b in zip(x, lp)]
+
+
+def wrap(track, buf, at):
+    """ループの曲に置く(はみ出たぶんは頭にまわす)"""
+    s = int(at * SR)
+    for i, v in enumerate(track):
+        buf[(s + i) % len(buf)] += v
+
+
+# ======== BGM: 忍び足のピチカート＋時計のようなハイハット＋木琴(テンポ120、8小節でループ) ========
+BPM = 120
+BEAT = 60 / BPM
+BARS = 8
+LOOP = BARS * 4 * BEAT
+bgm = [0.0] * int(LOOP * SR)
+# コード: Dm Dm Gm A7 / Dm Dm Bb A7(ベースは 1拍ずつ歩く)
+BASS = [[50, 53, 57, 53], [50, 53, 57, 58], [55, 58, 62, 58], [57, 61, 64, 61],
+        [50, 53, 57, 53], [50, 53, 57, 60], [58, 57, 55, 53], [57, 55, 53, 49]]
+for bar, notes in enumerate(BASS):
+    for k, m in enumerate(notes):
+        wrap(pluck(note(m - 12), 0.45, 0.55), bgm, (bar * 4 + k) * BEAT)
+    for k in range(8):
+        # 時計のようなハイハット(裏を少し強く)
+        wrap(hat(0.09 if k % 2 else 0.05), bgm, (bar * 4 + k * 0.5) * BEAT)
+    wrap(kick(0.45), bgm, bar * 4 * BEAT)
+    wrap(kick(0.35), bgm, (bar * 4 + 2) * BEAT)
+    wrap(snare(0.16), bgm, (bar * 4 + 1) * BEAT)
+    wrap(snare(0.16), bgm, (bar * 4 + 3) * BEAT)
+# 木琴のメロディ(拍, MIDI, 長さ)。とぼけた感じで、ときどき半音でハラハラ
+MEL = [(0.5, 74, 0.4), (1, 77, 0.4), (1.5, 76, 0.4), (2, 74, 0.8), (3.5, 69, 0.4),
+       (4.5, 74, 0.4), (5, 77, 0.4), (5.5, 81, 0.4), (6, 80, 0.4), (6.5, 81, 0.8),
+       (8.5, 79, 0.4), (9, 82, 0.4), (9.5, 81, 0.4), (10, 79, 0.8), (12, 76, 0.4), (12.5, 77, 0.4), (13, 79, 0.4), (13.5, 73, 0.9),
+       (16.5, 74, 0.4), (17, 77, 0.4), (17.5, 76, 0.4), (18, 74, 0.8), (19.5, 69, 0.4),
+       (20.5, 74, 0.4), (21, 77, 0.4), (21.5, 81, 0.4), (22, 84, 0.8),
+       (24.5, 82, 0.4), (25, 81, 0.4), (25.5, 79, 0.4), (26, 77, 0.4), (26.5, 76, 0.4), (27, 74, 0.4),
+       (28, 73, 0.4), (28.5, 76, 0.4), (29, 79, 0.4), (29.5, 82, 0.4), (30, 81, 1.2)]
+for at, m, d in MEL:
+    wrap(marimba(note(m), d + 0.3, 0.33), bgm, at * BEAT)
+# 4小節ごとに、金管の短い合いの手
+for bar in (3, 7):
+    for k, m in enumerate((69, 68, 69)):
+        wrap(brass(note(m - 12), 0.18, 0.22), bgm, (bar * 4 + 2 + k * 0.5) * BEAT)
+save("bgm", bgm, 0.6)
+
+# ======== 効果音(アメリカのテレビ番組風) ========
+# 開始: ドラムロール → 金管の「パパーン！」
+roll = [0.0] * int(1.0 * SR)
+for k in range(18):
+    place(snare(0.10 + 0.012 * k), roll, k * 0.05)
+fan = mix(*[brass(note(m), 0.7, 0.3) for m in (60, 64, 67, 72)])
+save("se_start", mix(roll, fan, cymbal(1.4, 0.3), offsets=[0, 0.92, 0.92]))
+# 1本ごとの始まり: 金管の「パッ・パー」
+save("se_round", mix(brass(note(67), 0.12, 0.32), brass(note(72), 0.12, 0.25), brass(note(67), 0.45, 0.32), brass(note(72), 0.45, 0.25),
+                     kick(0.5), cymbal(0.6, 0.18), offsets=[0, 0, 0.16, 0.16, 0.16, 0.16]))
+# よく見て: 時計の「チッ・タッ」
+save("se_kan", mix(tone(1800, 0.03, "sq", 0.18, 0.001, 0.03), tone(1300, 0.03, "sq", 0.18, 0.001, 0.03), offsets=[0, 0.25]))
+# GOOD: 「ポン！」とキャッチ＋金管の明るい和音
+save("se_slash", mix(sweep(0.08, 300, 900, "sin", 0.5), marimba(note(84), 0.5, 0.35), offsets=[0, 0.03]))
+save("se_good", mix(*[brass(note(m), 0.6, 0.25) for m in (72, 76, 79)], offsets=[0, 0.05, 0.1]))
+save("se_best", mix(*[marimba(note(m), 0.8, 0.3) for m in (84, 88, 91, 96)], offsets=[0, 0.07, 0.14, 0.21]))
+# OH NO / フライング: クイズ番組のブザー
+save("se_foul", mix(tone(110, 0.55, "saw", 0.3, 0.005, 0.55), tone(116, 0.55, "saw", 0.3, 0.005, 0.55), tone(220, 0.55, "sq", 0.1, 0.005, 0.55)))
+# 結果: ドラムロール → ファンファーレ
+fan2 = mix(brass(note(67), 0.16, 0.3), brass(note(67), 0.16, 0.3), brass(note(72), 0.9, 0.3), brass(note(76), 0.9, 0.25), brass(note(79), 0.9, 0.22),
+           offsets=[0, 0.18, 0.36, 0.36, 0.36])
+save("se_result", mix(roll, fan2, cymbal(1.6, 0.3), offsets=[0, 0.92, 1.28]))
 save("se_tick", tone(note(93), 0.04, "sin", 0.15, 0.001, 0.04))
