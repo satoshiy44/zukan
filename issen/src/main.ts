@@ -162,7 +162,35 @@ export function main(param: GameMainParameterObject): void {
 		let trapT = 0;
 		// 変化が出た時刻(実際の時計)。コマ数で数えると、処理がつまったときに実際より早く進むことがあるため
 		let litAt = 0;
-		const now = (): number => Date.now();
+		// ブラウザでは performance.now()(タップの timeStamp と同じ時計)を使う
+		const perf = typeof window !== "undefined" && window.performance ? window.performance : null;
+		const now = (): number => (perf ? perf.now() : Date.now());
+		// ゲームエンジン経由のタップは、届くまでに遅れがある(0.1〜0.2秒)。
+		// ブラウザがタップを受け取った時刻を直接記録して、タイムはその時刻で測る
+		let domTapAt = -1; // まだ判定に使っていない、いちばん早いタップの時刻
+		const useDom = !!perf && typeof window !== "undefined";
+		if (useDom) {
+			const onTap = (e: TapEventLike): void => {
+				const t = e.timeStamp > 0 && e.timeStamp <= now() + 5 ? e.timeStamp : now();
+				if (domTapAt < 0) domTapAt = t;
+			};
+			window.addEventListener("pointerdown", onTap, { capture: true, passive: true });
+		}
+		// タップを判定する(t はタップした時刻)
+		const judgeTap = (t: number): void => {
+			if (tapped) return;
+			if (phase === "wait" && phaseT >= FADE_SEC) {
+				foul(trapOn ? "それは危なくない動き(罠)" : "まだ何も起きていない");
+			} else if (phase === "lit") {
+				if (t < litAt) {
+					foul("まだ何も起きていない");
+					return;
+				}
+				const ms = Math.min(PENALTY_MS, Math.round(t - litAt));
+				if (ms < ANTICIPATE_MS) foul("速すぎ(見る前に押した)");
+				else hit(ms);
+			}
+		};
 		let tapped = false;
 		let shakeT = -1;
 		let zoomT = -1; // 変化した場所へのズーム
@@ -327,20 +355,19 @@ export function main(param: GameMainParameterObject): void {
 		};
 
 		// ======== 入力(画面のどこでもOK) ========
+		// ブラウザの時刻が使えないときだけ、ゲームエンジンのタップで判定する
 		scene.onPointDownCapture.add(() => {
-			if (tapped) return;
-			if (phase === "wait" && phaseT >= FADE_SEC) {
-				foul(trapOn ? "それは危なくない動き(罠)" : "まだ何も起きていない");
-			} else if (phase === "lit") {
-				// タップはこのフレームの更新の前に届く。事件が出てからのフレーム数でタイムを出す
-				const ms = Math.min(PENALTY_MS, now() - litAt);
-				if (ms < ANTICIPATE_MS) foul("速すぎ(見る前に押した)");
-				else hit(ms);
-			}
+			if (!useDom) judgeTap(now());
 		});
 
 		// ======== 毎フレーム ========
 		scene.onUpdate.add(() => {
+			// ブラウザで受け取ったタップを判定(時間切れの判定より先に)
+			if (domTapAt >= 0) {
+				const t = domTapAt;
+				domTapAt = -1;
+				if (phase === "wait" || phase === "lit") judgeTap(t);
+			}
 			phaseT += dt;
 			// 左上の点: 実際の点まで、すばやく減っていく
 			if (shown !== score) {
