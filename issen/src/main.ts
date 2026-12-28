@@ -14,6 +14,7 @@ const FADE_SEC = 0.35; // 場面がうかび上がる時間
 const SHOW_SEC = 3.4; // 1本ごとの結果表示
 const LATE_SEC = 1.0; // 事件からこれだけ押さないと「見のがし」(最大の減点)
 const GOOD_MS = 1000; // これ以内なら成功
+const TAP_LAG_MS = 50; // 画面がタッチを感じとるまでの遅れの分、タイムから引く
 const ANTICIPATE_MS = 100; // これより速いのは見てからではない(予測のフライング)
 const PENALTY_MS = 1000; // フライング・見のがしは、この秒数として合計に入れる
 const START_SCORE = 999999; // 持ち点。ここから減点していく
@@ -186,9 +187,12 @@ export function main(param: GameMainParameterObject): void {
 					foul("まだ何も起きていない");
 					return;
 				}
-				const ms = Math.min(PENALTY_MS, Math.round(t - litAt));
-				if (ms < ANTICIPATE_MS) foul("速すぎ(見る前に押した)");
-				else hit(ms);
+				const raw = t - litAt;
+				if (raw < ANTICIPATE_MS) {
+					foul("速すぎ(見る前に押した)");
+					return;
+				}
+				hit(Math.min(PENALTY_MS, Math.max(0, Math.round(raw - TAP_LAG_MS))));
 			}
 		};
 		let tapped = false;
@@ -434,7 +438,7 @@ export function main(param: GameMainParameterObject): void {
 					patches[cur][ev].show();
 				}
 			} else if (phase === "lit") {
-				if (now() - litAt >= LATE_SEC * 1000) {
+				if (now() - litAt >= LATE_SEC * 1000 + TAP_LAG_MS) {
 					tapped = true;
 					patches[cur].bad.show();
 					shakeT = 0;
