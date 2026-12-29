@@ -17,18 +17,6 @@
 			},
 			"loop": true
 		},
-		"se_best": {
-			"type": "audio",
-			"path": "audio/se_best",
-			"systemId": "sound",
-			"duration": 1010,
-			"hint": {
-				"extensions": [
-					".aac",
-					".ogg"
-				]
-			}
-		},
 		"se_foul": {
 			"type": "audio",
 			"path": "audio/se_foul",
@@ -53,18 +41,6 @@
 				]
 			}
 		},
-		"se_kan": {
-			"type": "audio",
-			"path": "audio/se_kan",
-			"systemId": "sound",
-			"duration": 280,
-			"hint": {
-				"extensions": [
-					".aac",
-					".ogg"
-				]
-			}
-		},
 		"se_result": {
 			"type": "audio",
 			"path": "audio/se_result",
@@ -82,18 +58,6 @@
 			"path": "audio/se_slash",
 			"systemId": "sound",
 			"duration": 530,
-			"hint": {
-				"extensions": [
-					".aac",
-					".ogg"
-				]
-			}
-		},
-		"se_tick": {
-			"type": "audio",
-			"path": "audio/se_tick",
-			"systemId": "sound",
-			"duration": 40,
 			"hint": {
 				"extensions": [
 					".aac",
@@ -714,6 +678,30 @@
 			"path": "audio/se_start",
 			"systemId": "sound",
 			"duration": 2320,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_bash": {
+			"type": "audio",
+			"path": "audio/se_bash",
+			"systemId": "sound",
+			"duration": 180,
+			"hint": {
+				"extensions": [
+					".aac",
+					".ogg"
+				]
+			}
+		},
+		"se_gong": {
+			"type": "audio",
+			"path": "audio/se_gong",
+			"systemId": "sound",
+			"duration": 1600,
 			"hint": {
 				"extensions": [
 					".aac",

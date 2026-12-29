@@ -282,16 +282,27 @@ save("se_start", mix(roll, fan, cymbal(1.4, 0.3), offsets=[0, 0.92, 0.92]))
 # 1本ごとの始まり: 金管の「パッ・パー」
 save("se_round", mix(brass(note(67), 0.12, 0.32), brass(note(72), 0.12, 0.25), brass(note(67), 0.45, 0.32), brass(note(72), 0.45, 0.25),
                      kick(0.5), cymbal(0.6, 0.18), offsets=[0, 0, 0.16, 0.16, 0.16, 0.16]))
-# よく見て: 時計の「チッ・タッ」
-save("se_kan", mix(tone(1800, 0.03, "sq", 0.18, 0.001, 0.03), tone(1300, 0.03, "sq", 0.18, 0.001, 0.03), offsets=[0, 0.25]))
 # GOOD: 「ポン！」とキャッチ＋金管の明るい和音
 save("se_slash", mix(sweep(0.08, 300, 900, "sin", 0.5), marimba(note(84), 0.5, 0.35), offsets=[0, 0.03]))
 save("se_good", mix(*[brass(note(m), 0.6, 0.25) for m in (72, 76, 79)], offsets=[0, 0.05, 0.1]))
-save("se_best", mix(*[marimba(note(m), 0.8, 0.3) for m in (84, 88, 91, 96)], offsets=[0, 0.07, 0.14, 0.21]))
 # OH NO / フライング: クイズ番組のブザー
 save("se_foul", mix(tone(110, 0.55, "saw", 0.3, 0.005, 0.55), tone(116, 0.55, "saw", 0.3, 0.005, 0.55), tone(220, 0.55, "sq", 0.1, 0.005, 0.55)))
 # 結果: ドラムロール → ファンファーレ
 fan2 = mix(brass(note(67), 0.16, 0.3), brass(note(67), 0.16, 0.3), brass(note(72), 0.9, 0.3), brass(note(76), 0.9, 0.25), brass(note(79), 0.9, 0.22),
            offsets=[0, 0.18, 0.36, 0.36, 0.36])
 save("se_result", mix(roll, fan2, cymbal(1.6, 0.3), offsets=[0, 0.92, 1.28]))
-save("se_tick", tone(note(93), 0.04, "sin", 0.15, 0.001, 0.04))
+# ゴング(ボクシングの「カーン！」): 金属的な、倍音のずれた音が長く響く
+def gong_bell(freq, dur, vol=0.4):
+    out = []
+    parts = [(1.0, 1.0, 2.2), (2.76, 0.6, 3.5), (5.40, 0.35, 5.0), (8.93, 0.2, 7.0), (1.5, 0.25, 4.0)]
+    for i in range(int(dur * SR)):
+        t = i / SR
+        v = sum(a * math.sin(2 * math.pi * freq * r * t) * math.exp(-t * d) for r, a, d in parts)
+        out.append(v * vol * min(1, t / 0.001))
+    return out
+hitn = [v * 0.5 for v in noise(0.03, 0.8, 3.0)]
+save("se_gong", mix(gong_bell(740, 1.6, 0.45), hitn, gong_bell(740, 1.2, 0.3), offsets=[0, 0, 0.32]))
+# バシッ！: 平手打ちのような、するどい破裂音＋低いドン
+crack = noise(0.09, 1.0, 4.0)
+crack_hp = [a - b for a, b in zip(crack, lowpass(crack, 0.35))]
+save("se_bash", mix(crack_hp, [v * 0.8 for v in lowpass(noise(0.05, 0.9, 2.5), 0.5)], sweep(0.18, 160, 45, "sin", 0.9), offsets=[0, 0, 0]))

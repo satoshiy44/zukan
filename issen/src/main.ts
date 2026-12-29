@@ -1,24 +1,23 @@
 import { GameMainParameterObject } from "./parameterObject";
 import { SCENE_BOXES } from "./scenes";
 
-// ======== ピンチ1秒 ========
-// 写真の場面のどこかで、急にトラブルが起きる。その瞬間に画面をタップしてピンチを救う。
-// 1秒以内なら成功(GOOD!!)、遅いと失敗(目玉が飛び出る)。999,999点から、かかった時間に比例して減点。
-// 事件の前に押す・罠(危なくない変化)で押す・速すぎる(予測)と、フライング。
+// ======== ピンチをさがせ！ ========
+// 各本のはじめにゴングが鳴り、「バシッ！」という音とともに写真のどこか1か所が変わる。
+// その瞬間から左上の持ち点がどんどん減っていく。変わったところをタップすると減点が止まる。
+// ちがう場所をタップしても反応しない。1秒で見つからないと、ブザーで時間切れ。
 const W = 1280;
 const H = 720;
 const ROUNDS = 3;
 const INTRO_SEC = 6.5; // はじめの説明
 const READY_SEC = 1.6; // 「一本目」の表示(画面は暗い)
-const FADE_SEC = 0.35; // 場面がうかび上がる時間
+const FADE_SEC = 0.35; // 場面がうかび上がる時間(同時にゴング)
 const SHOW_SEC = 3.4; // 1本ごとの結果表示
-const LATE_SEC = 1.0; // 事件からこれだけ押さないと「見のがし」(最大の減点)
-const GOOD_MS = 1000; // これ以内なら成功
+const LIMIT_SEC = 1.0; // これだけ見つけられないと時間切れ
+const START_SCORE = 999999; // 持ち点。ここから減っていく
+const MAX_LOSS = 333333; // 時間切れのときに1本で減る点(3本とも時間切れで0点)
+const HIT_PAD = 36; // 変わった場所のまわりに足す、当たりの余白
 const TAP_LAG_MS = 50; // 画面がタッチを感じとるまでの遅れの分、タイムから引く
-const ANTICIPATE_MS = 100; // これより速いのは見てからではない(予測のフライング)
-const PENALTY_MS = 1000; // フライング・見のがしは、この秒数として合計に入れる
-const START_SCORE = 999999; // 持ち点。ここから減点していく
-const MAX_LOSS = 333333; // 1本で引かれる最大の点(1秒・フライング・見のがし)
+const ENGINE_LAG_MS = 120; // ブラウザの時刻が使えないときに、エンジン経由のタップから引く遅れ
 const SE_VOL = 0.9;
 const ZOOM = 1.35; // 変化した場所へのズームの倍率(少しだけ)
 const ZOOM_SEC = 0.6; // ズームにかける時間
@@ -27,14 +26,12 @@ const ROUND_NAME = ["一本目", "二本目", "三本目"];
 const SCENE_NAME: { [s: string]: string } = {
 	"01": "オフィス", "02": "裏庭のバーベキュー", "03": "ダイナー", "04": "結婚式", "05": "美術館", "06": "感謝祭のディナー"
 };
-const comma0 = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const comma = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const SCENES = Object.keys(SCENE_BOXES).sort();
 const EVENTS = ["e01", "e02", "e03", "e04", "e05", "e06", "e07", "e08", "e09", "e10"];
-const TRAPS = ["t1", "t2", "t3"];
 
-interface Trap { at: number; key: string; }
-type Phase = "intro" | "ready" | "wait" | "lit" | "show" | "result";
-// kind: good(成功) / slow(遅い) / foul(フライング) / miss(見のがし)
+type Phase = "intro" | "ready" | "appear" | "lit" | "show" | "result";
+// kind: good(見つけた) / miss(時間切れ)
 interface Rec { scene: string; ms: number; kind: string; loss: number; }
 
 export function main(param: GameMainParameterObject): void {
@@ -53,13 +50,13 @@ export function main(param: GameMainParameterObject): void {
 	const scene = new g.Scene({
 		game: g.game,
 		assetIds: [
-			"bgm", "se_kan", "se_slash", "se_foul", "se_good", "se_best", "se_round", "se_start", "se_result", "se_tick"].concat(imageIds)
+			"bgm", "se_gong", "se_bash", "se_slash", "se_foul", "se_good", "se_round", "se_start", "se_result"
+		].concat(imageIds)
 	});
 	// ランキングモードでは g.game.vars.gameState.score をスコアとして扱う
 	g.game.vars.gameState = { score: 0 };
 	scene.onLoad.add(() => {
-		const fps = g.game.fps;
-		const dt = 1 / fps;
+		const dt = 1 / g.game.fps;
 		const se = (id: string, vol = 1): void => {
 			scene.asset.getAudioById("se_" + id).play().changeVolume(vol * SE_VOL);
 		};
@@ -90,8 +87,9 @@ export function main(param: GameMainParameterObject): void {
 		// 場面の上にかける黒(フェードと、説明中の暗さ)
 		const shade = new g.FilledRect({ scene, cssColor: "#000000", width: W, height: H, opacity: 1 });
 		scene.append(shade);
-		const red = new g.FilledRect({ scene, cssColor: "#c01020", width: W, height: H, opacity: 0 });
-		scene.append(red);
+		// 「バシッ！」の瞬間の白い光
+		const flash = new g.FilledRect({ scene, cssColor: "#ffffff", width: W, height: H, opacity: 0 });
+		scene.append(flash);
 		// 文字の帯
 		const band = new g.FilledRect({ scene, cssColor: "#000000", width: W, height: 250, y: H - 250, opacity: 0 });
 		scene.append(band);
@@ -124,11 +122,11 @@ export function main(param: GameMainParameterObject): void {
 				e.opacity = o; e.modified();
 			}
 		};
-		const titleL = label(fBigY, 120, W / 2, 190, "ピンチ1秒");
-		const rule1 = label(fW, 40, W / 2, 360, "写真のどこかで、急にトラブルが起きる！");
-		const rule2 = label(fY, 40, W / 2, 430, "起きた瞬間に、画面のどこでもタップ！ 1秒以内で GOOD!!");
-		const rule3 = label(fG, 32, W / 2, 500, "速いほど減点が少ない。起きる前に押すと フライング");
-		const rule4 = label(fG, 32, W / 2, 555, "持ち点 999,999。おそいほど減点、1秒こえると -333,333！");
+		const titleL = label(fBigY, 120, W / 2, 190, "ピンチをさがせ！");
+		const rule1 = label(fW, 40, W / 2, 360, "ゴングのあと「バシッ！」と、写真のどこかが変わる！");
+		const rule2 = label(fY, 40, W / 2, 430, "変わったところを、すばやくタップ！");
+		const rule3 = label(fG, 32, W / 2, 500, "見つけるまで、左上の点がどんどん減っていく");
+		const rule4 = label(fG, 32, W / 2, 555, "1秒で見つからないと、ブザーで時間切れ(-333,333点)");
 		const introLs = [titleL, rule1, rule2, rule3, rule4];
 		// 結果の文字は画面の下にまとめる(主役の顔にかぶらないように)
 		const bigL = label(fBigW, 100, W / 2, H - 185, "");
@@ -141,13 +139,12 @@ export function main(param: GameMainParameterObject): void {
 		scene.append(topL);
 		const hintL = new g.Label({ scene, font: fTop, fontSize: 28, text: "", x: W - 20, y: 12, anchorX: 1, anchorY: 0 });
 		scene.append(hintL);
-		// 左上の持ち点と、引かれた点
+		// 左上の持ち点と、この本で減っている点
 		const fScore = font("#ffe040", "#000000", 8);
-		const scoreL = new g.Label({ scene, font: fScore, fontSize: 56, text: comma0(START_SCORE), x: 18, y: 54 });
+		const scoreL = new g.Label({ scene, font: fScore, fontSize: 56, text: comma(START_SCORE), x: 18, y: 54 });
 		scene.append(scoreL);
-		const lossL = new g.Label({ scene, font: fBigR, fontSize: 40, text: "", x: 24, y: 116, opacity: 0 });
+		const lossL = new g.Label({ scene, font: fBigR, fontSize: 40, text: "", x: 24, y: 116 });
 		scene.append(lossL);
-		let lossT = -1;
 		const resultEs: g.E[] = [];
 
 		// ======== 状態 ========
@@ -156,57 +153,36 @@ export function main(param: GameMainParameterObject): void {
 		let round = 0;
 		let cur = picks[0];
 		let ev = "e01";
-		let waitSec = 0;
-		let traps: Trap[] = [];
-		let trapIdx = 0;
-		let trapOn = ""; // いま出ている罠
-		let trapT = 0;
-		// 変化が出た時刻(実際の時計)。コマ数で数えると、処理がつまったときに実際より早く進むことがあるため
-		let litAt = 0;
-		// ブラウザでは performance.now()(タップの timeStamp と同じ時計)を使う
-		const perf = typeof window !== "undefined" && window.performance ? window.performance : null;
-		const now = (): number => (perf ? perf.now() : Date.now());
-		// ゲームエンジン経由のタップは、届くまでに遅れがある(0.1〜0.2秒)。
-		// ブラウザがタップを受け取った時刻を直接記録して、タイムはその時刻で測る
-		let domTapAt = -1; // まだ判定に使っていない、いちばん早いタップの時刻
-		const useDom = !!perf && typeof window !== "undefined";
-		if (useDom) {
-			const onTap = (e: TapEventLike): void => {
-				const t = e.timeStamp > 0 && e.timeStamp <= now() + 5 ? e.timeStamp : now();
-				if (domTapAt < 0) domTapAt = t;
-			};
-			window.addEventListener("pointerdown", onTap, { capture: true, passive: true });
-		}
-		// タップを判定する(t はタップした時刻)
-		const judgeTap = (t: number): void => {
-			if (tapped) return;
-			if (phase === "wait" && phaseT >= FADE_SEC) {
-				foul(trapOn ? "それは危なくない動き(罠)" : "まだ何も起きていない");
-			} else if (phase === "lit") {
-				if (t < litAt) {
-					foul("まだ何も起きていない");
-					return;
-				}
-				const raw = t - litAt;
-				if (raw < ANTICIPATE_MS) {
-					foul("速すぎ(見る前に押した)");
-					return;
-				}
-				hit(Math.min(PENALTY_MS, Math.max(0, Math.round(raw - TAP_LAG_MS))));
-			}
-		};
-		let tapped = false;
+		let bashAt = 0; // 場面が出てから「バシッ！」までの時間
+		let litAt = 0; // 変化が出た時刻(実際の時計)
+		let score = START_SCORE; // 前の本までで確定した点
 		let shakeT = -1;
 		let zoomT = -1; // 変化した場所へのズーム
 		let zoomBox: number[] = [0, 0, W, H];
 		const recs: Rec[] = [];
 
+		// ブラウザでは performance.now()(タップの timeStamp と同じ時計)を使う
+		const perf = typeof window !== "undefined" && window.performance ? window.performance : null;
+		const now = (): number => (perf ? perf.now() : Date.now());
+		// ゲームエンジン経由のタップは、届くまでに遅れがある(0.1〜0.2秒)。
+		// ブラウザがタップを受け取った時刻を直接記録しておき、エンジンのタップ(場所がわかる)と順に組み合わせる
+		const domTaps: number[] = [];
+		if (perf && typeof window !== "undefined") {
+			window.addEventListener("pointerdown", (e: TapEventLike): void => {
+				domTaps.push(e.timeStamp > 0 && e.timeStamp <= now() + 5 ? e.timeStamp : now());
+				if (domTaps.length > 20) domTaps.shift();
+			}, { capture: true, passive: true });
+		}
+		const tapTime = (): number => {
+			// 変化が出る前のタップは使わない
+			while (domTaps.length > 0 && domTaps[0] < litAt - 30) domTaps.shift();
+			return domTaps.length > 0 ? (domTaps.shift() as number) : now() - ENGINE_LAG_MS;
+		};
+
 		const fmt = (ms: number): string => (ms / 1000).toFixed(3);
-		// 減点: かかった時間に比例。1秒で 333333 点(0.3秒なら 100000 点)
-		const lossOf = (ms: number): number => Math.min(MAX_LOSS, Math.round(ms * MAX_LOSS / (LATE_SEC * 1000)));
-		let score = START_SCORE;
-		let shown = START_SCORE; // 表示中の点(減っていく動き)
-		const comma = comma0;
+		// かかった時間に比例して減る。1秒で 333,333 点
+		const lossOf = (ms: number): number => Math.min(MAX_LOSS, Math.max(0, Math.round(ms * MAX_LOSS / (LIMIT_SEC * 1000))));
+		const elapsedMs = (t: number): number => Math.max(0, t - litAt - TAP_LAG_MS);
 		const totalMs = (): number => recs.reduce((a, r) => a + r.ms, 0);
 		const hideAll = (s: string): void => {
 			Object.keys(patches[s]).forEach((k) => patches[s][k].hide());
@@ -215,13 +191,19 @@ export function main(param: GameMainParameterObject): void {
 			[bigL, subL, timeL, midL, midSubL].forEach((l) => setText(l, ""));
 			setOp(band, 0);
 		};
+		const showScore = (v: number, loss: number): void => {
+			setText(scoreL, comma(Math.max(0, v)));
+			setText(lossL, loss > 0 ? "-" + comma(loss) : "");
+		};
 		const rank = (): string => {
-			const good = recs.filter((r) => r.kind === "good").length;
-			if (score >= 800000) return "伝説のヒーロー";
-			if (good >= 2 || score >= 600000) return "街のヒーロー";
-			if (good === 1 || score >= 400000) return "見習いヒーロー";
-			if (recs.every((r) => r.kind === "foul" || r.kind === "miss")) return "うっかりさん";
+			if (score >= 850000) return "伝説の名探偵";
+			if (score >= 700000) return "名探偵";
+			if (score >= 500000) return "見習い探偵";
+			if (recs.every((r) => r.kind === "miss")) return "うっかりさん";
 			return "おしい！";
+		};
+		const finish = (): void => {
+			g.game.vars.gameState.score = Math.max(0, score);
 		};
 
 		const startRound = (): void => {
@@ -235,40 +217,33 @@ export function main(param: GameMainParameterObject): void {
 			layers[cur].show();
 			zoomT = -1; shakeT = -1;
 			placeLayer(1, 0);
-			setOp(shade, 1); setOp(red, 0);
+			setOp(shade, 1);
 			clearText();
 			setText(midL, ROUND_NAME[round]);
 			setText(midSubL, SCENE_NAME[cur]);
 			setText(topL, (round + 1) + " / " + ROUNDS + "　" + SCENE_NAME[cur]);
 			setOp(topBar, 0.45);
 			setText(hintL, "");
+			showScore(score, 0);
 			se("round", 0.8);
 		};
-		const startWait = (): void => {
-			phase = "wait"; phaseT = 0;
+		const startAppear = (): void => {
+			// 場面が出ると同時にゴング
+			phase = "appear"; phaseT = 0;
 			hideAll(cur);
 			clearText();
 			ev = EVENTS[Math.floor(rand() * EVENTS.length)];
-			waitSec = 2.4 + rand() * 3.4 + round * 0.6;
-			// 罠: 一本目は0〜1個、二本目は1個、三本目は2個
-			const n = 0; // 罠はなし(1本につき変化は1回だけ)
-			const ks = TRAPS.slice();
-			traps = [];
-			for (let i = 0; i < n; i++) {
-				const key = ks.splice(Math.floor(rand() * ks.length), 1)[0];
-				for (let tries = 0; tries < 20; tries++) {
-					const at = 0.9 + rand() * Math.max(0.1, waitSec - 2.2);
-					if (traps.every((t) => Math.abs(t.at - at) > 1.4)) {
-						traps.push({ at, key });
-						break;
-					}
-				}
-			}
-			traps.sort((a, b) => a.at - b.at);
-			trapIdx = 0; trapOn = "";
-			tapped = false;
-			setText(hintL, "何か起きたら タップ！");
-			se("kan", 0.7);
+			bashAt = FADE_SEC + 0.6 + rand() * 1.0;
+			setText(hintL, "変わったところを タップ！");
+			se("gong");
+		};
+		const startLit = (): void => {
+			// 「バシッ！」と変わる。ここから点が減りはじめる
+			phase = "lit"; phaseT = 0;
+			litAt = now();
+			patches[cur][ev].show();
+			setOp(flash, 0.35);
+			se("bash");
 		};
 		// 場面を z 倍にして、変化した場所(zoomBox の中心)に寄せる。画面のはしに黒が出ないようにおさえる
 		const placeLayer = (z: number, dx: number): void => {
@@ -282,63 +257,46 @@ export function main(param: GameMainParameterObject): void {
 				l.x = x; l.y = y; l.scaleX = z; l.scaleY = z; l.modified();
 			}
 		};
-		const startZoom = (): void => {
-			zoomBox = SCENE_BOXES[cur][ev];
-			zoomT = 0;
-		};
-		const record = (r: Rec): void => {
+		const endRound = (r: Rec): void => {
 			recs.push(r);
 			phase = "show"; phaseT = 0;
-			// タップした瞬間に減点
 			score = Math.max(0, score - r.loss);
-			g.game.vars.gameState.score = score;
-			setText(lossL, "-" + comma(r.loss));
-			lossT = 0; setOp(lossL, 1);
+			finish();
+			showScore(score, r.loss);
 			setText(hintL, "");
-		};
-		const foul = (why: string): void => {
-			tapped = true;
-			setOp(red, 0.55);
-			shakeT = 0;
-			setText(bigL, "フライング！");
-			setText(subL, why);
-			setOp(band, 0.55);
-			se("foul");
-			record({ scene: cur, ms: PENALTY_MS, kind: "foul", loss: MAX_LOSS });
-			setText(timeL, "-" + comma(MAX_LOSS) + " 点");
-		};
-		const hit = (ms: number): void => {
-			tapped = true;
-			const loss = lossOf(ms);
-			if (ms <= GOOD_MS) {
-				// ピンチを救った: 事件が消えて、主役が親指を立てる
-				patches[cur][ev].hide();
-				patches[cur].good.show();
-				setText(bigL, "GOOD!!");
-				bigL.font = fBigY; bigL.invalidate();
-				setText(subL, "ナイス！ ピンチを救った！");
-				se("slash"); se("good", 0.8);
-				record({ scene: cur, ms, kind: "good", loss });
-				startZoom();
-			} else {
-				// 間にあわなかった: 主役の目玉が飛び出る
-				patches[cur].bad.show();
-				shakeT = 0;
-				setText(bigL, "OH NO!!");
-				bigL.font = fBigR; bigL.invalidate();
-				setText(subL, "おそかった…(1秒以内で GOOD!!)");
-				se("foul", 0.8);
-				record({ scene: cur, ms, kind: "slow", loss });
-				startZoom();
-			}
+			zoomBox = SCENE_BOXES[cur][ev];
+			zoomT = 0;
 			setOp(band, 0.45);
+		};
+		const found = (t: number): void => {
+			const ms = Math.min(LIMIT_SEC * 1000, Math.round(elapsedMs(t)));
+			const loss = lossOf(ms);
+			// ピンチを救った: 変化が元にもどって、主役が親指を立てる
+			patches[cur][ev].hide();
+			patches[cur].good.show();
+			setText(bigL, "GOOD!!");
+			bigL.font = fBigY; bigL.invalidate();
+			setText(subL, "見つけた！ ピンチを救った！");
+			se("slash"); se("good", 0.8);
+			endRound({ scene: cur, ms, kind: "good", loss });
 			setText(timeL, fmt(ms) + " 秒　-" + comma(loss) + " 点");
+		};
+		const timeUp = (): void => {
+			const loss = MAX_LOSS;
+			patches[cur].bad.show();
+			shakeT = 0;
+			setText(bigL, "OH NO!!");
+			bigL.font = fBigR; bigL.invalidate();
+			setText(subL, "時間切れ… ここが変わっていました");
+			se("foul", 1.0);
+			endRound({ scene: cur, ms: LIMIT_SEC * 1000, kind: "miss", loss });
+			setText(timeL, "-" + comma(loss) + " 点");
 		};
 
 		const showResult = (): void => {
 			phase = "result"; phaseT = 0;
 			layers[cur].show();
-			setOp(shade, 0.8); setOp(red, 0); setOp(topBar, 0);
+			setOp(shade, 0.8); setOp(topBar, 0);
 			clearText();
 			setText(topL, ""); setText(hintL, ""); setText(scoreL, ""); setText(lossL, "");
 			se("result");
@@ -346,51 +304,41 @@ export function main(param: GameMainParameterObject): void {
 				l.opacity = 0; l.modified(); resultEs.push(l);
 			};
 			add(label(fW, 56, W / 2, 70, "結果"));
-			const kindName: { [k: string]: string } = { good: "GOOD!!", slow: "OH NO", foul: "フライング", miss: "OH NO" };
 			recs.forEach((r, i) => {
-				add(label(r.kind === "good" ? fY : fG, 36, W / 2, 160 + i * 56,
-					ROUND_NAME[i] + "　" + SCENE_NAME[r.scene] + "　" + fmt(r.ms) + " 秒　" + kindName[r.kind] + "　-" + comma(r.loss) + "点"));
+				add(label(r.kind === "good" ? fY : fG, 34, W / 2, 160 + i * 56,
+					ROUND_NAME[i] + "　" + SCENE_NAME[r.scene] + "　" + (r.kind === "good" ? fmt(r.ms) + " 秒" : "時間切れ") +
+					"　-" + comma(r.loss) + "点"));
 			});
 			add(label(fW, 44, W / 2, 375, "合計 " + fmt(totalMs()) + " 秒"));
 			add(label(fBigY, 100, W / 2, 480, comma(score) + " 点"));
 			add(label(fY, 52, W / 2, 600, "称号：" + rank()));
-			add(label(fG, 26, W / 2, 680, "999,999点から減点。1秒をこえる・フライングは -333,333点"));
-			g.game.vars.gameState.score = score;
+			add(label(fG, 26, W / 2, 680, "999,999点から減点。見つけるまでの時間で減る。1秒で時間切れ"));
+			finish();
 		};
 
-		// ======== 入力(画面のどこでもOK) ========
-		// ブラウザの時刻が使えないときだけ、ゲームエンジンのタップで判定する
-		scene.onPointDownCapture.add(() => {
-			if (!useDom) judgeTap(now());
+		// ======== 入力: 変わったところをタップ ========
+		scene.onPointDownCapture.add((e) => {
+			if (phase !== "lit") return;
+			const t = tapTime();
+			const b = SCENE_BOXES[cur][ev];
+			const p = e.point;
+			if (p.x >= b[0] - HIT_PAD && p.x <= b[2] + HIT_PAD && p.y >= b[1] - HIT_PAD && p.y <= b[3] + HIT_PAD) {
+				found(t);
+			}
+			// ちがう場所は反応しない
 		});
 
 		// ======== 毎フレーム ========
 		scene.onUpdate.add(() => {
-			// ブラウザで受け取ったタップを判定(時間切れの判定より先に)
-			if (domTapAt >= 0) {
-				const t = domTapAt;
-				domTapAt = -1;
-				if (phase === "wait" || phase === "lit") judgeTap(t);
-			}
 			phaseT += dt;
-			// 左上の点: 実際の点まで、すばやく減っていく
-			if (shown !== score) {
-				shown = Math.max(score, shown - Math.max(1, Math.ceil((shown - score) * 0.18)));
-			}
-			if (phase !== "result") setText(scoreL, comma(shown));
-			if (lossT >= 0) {
-				lossT += dt;
-				lossL.y = 116 + lossT * 20; lossL.modified();
-				setOp(lossL, Math.max(0, 1 - Math.max(0, lossT - 1.4) / 0.4));
-				if (lossT >= 1.8) lossT = -1;
-			}
-			// 失敗のときの画面のゆれと、変化した場所へのズーム
+			if (flash.opacity > 0) setOp(flash, Math.max(0, flash.opacity - dt * 2.5));
+			// ゆれと、変化した場所へのズーム
 			if (shakeT >= 0 || zoomT >= 0) {
 				let a = 0;
 				if (shakeT >= 0) {
 					shakeT += dt;
-					a = shakeT < 0.35 ? Math.round(Math.sin(shakeT * 70) * 10 * (1 - shakeT / 0.35)) : 0;
-					if (shakeT >= 0.35) shakeT = -1;
+					a = shakeT < 0.3 ? Math.round(Math.sin(shakeT * 70) * 8 * (1 - shakeT / 0.3)) : 0;
+					if (shakeT >= 0.3) shakeT = -1;
 				}
 				let z = 1;
 				if (zoomT >= 0) {
@@ -412,47 +360,17 @@ export function main(param: GameMainParameterObject): void {
 					startRound();
 				}
 			} else if (phase === "ready") {
-				if (phaseT >= READY_SEC) startWait();
-			} else if (phase === "wait") {
+				if (phaseT >= READY_SEC) startAppear();
+			} else if (phase === "appear") {
 				setOp(shade, Math.max(0, 1 - phaseT / FADE_SEC));
-				// 罠(危なくない変化)を少しのあいだ出す
-				if (trapIdx < traps.length && phaseT >= traps[trapIdx].at) {
-					trapOn = traps[trapIdx++].key;
-					trapT = 0;
-					patches[cur][trapOn].show();
-				}
-				if (trapOn) {
-					trapT += dt;
-					if (trapT >= 1.0) {
-						patches[cur][trapOn].hide();
-						trapOn = "";
-					}
-				}
-				if (phaseT >= waitSec) {
-					if (trapOn) {
-						patches[cur][trapOn].hide(); trapOn = "";
-					}
-					// 事件が起きる(音は鳴らさない。目だけで勝負)
-					phase = "lit"; phaseT = 0;
-					litAt = now();
-					patches[cur][ev].show();
-				}
+				if (phaseT >= bashAt) startLit();
 			} else if (phase === "lit") {
-				if (now() - litAt >= LATE_SEC * 1000 + TAP_LAG_MS) {
-					tapped = true;
-					patches[cur].bad.show();
-					shakeT = 0;
-					setText(bigL, "OH NO!!");
-					bigL.font = fBigR; bigL.invalidate();
-					setText(subL, "間にあわなかった…ここで起きていました");
-					setOp(band, 0.45);
-					se("foul", 0.6);
-					record({ scene: cur, ms: PENALTY_MS, kind: "miss", loss: MAX_LOSS });
-					startZoom();
-					setText(timeL, "1秒をすぎた　-" + comma(MAX_LOSS) + " 点");
-				}
+				// 見つけるまで、左上の点がリアルタイムで減っていく
+				const ms = elapsedMs(now());
+				const loss = lossOf(ms);
+				showScore(score - loss, loss);
+				if (ms >= LIMIT_SEC * 1000) timeUp();
 			} else if (phase === "show") {
-				setOp(red, Math.max(0, red.opacity - dt * 1.2));
 				if (phaseT >= SHOW_SEC) {
 					bigL.font = fBigW; bigL.invalidate();
 					round++;
