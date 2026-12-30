@@ -210,6 +210,9 @@ export function main(param: GameMainParameterObject): void {
 			phase = "ready"; phaseT = 0;
 			if (round > 0) layers[picks[round - 1]].hide();
 			cur = picks[round];
+			if (circle) {
+				circle.destroy(); circle = null;
+			}
 			hideAll(cur);
 			// 画像は初めて表示するときに読みこみ(デコード)の時間がかかり、変化が遅れて見えることがある。
 			// 黒い幕(shade)の下で、この場面の切り抜きを全部いちど描いておく
@@ -233,7 +236,7 @@ export function main(param: GameMainParameterObject): void {
 			hideAll(cur);
 			clearText();
 			ev = EVENTS[Math.floor(rand() * EVENTS.length)];
-			bashAt = FADE_SEC + 0.6 + rand() * 1.0;
+			bashAt = FADE_SEC + 2.0 + rand() * 2.5; // 場面が出てから2〜4.5秒後に変わる
 			setText(hintL, "変わったところを タップ！");
 			se("gong");
 		};
@@ -281,9 +284,40 @@ export function main(param: GameMainParameterObject): void {
 			endRound({ scene: cur, ms, kind: "good", loss });
 			setText(timeL, fmt(ms) + " 秒　-" + comma(loss) + " 点");
 		};
+		// 変わっていた場所を赤い丸でかこむ(場面の中に置くので、ズームといっしょに大きくなる)
+		let circle: g.E | null = null;
+		const markCircle = (): void => {
+			const b = SCENE_BOXES[cur][ev];
+			const cx = (b[0] + b[2]) / 2;
+			const cy = (b[1] + b[3]) / 2;
+			const rx = (b[2] - b[0]) / 2 * 1.15 + 16;
+			const ry = (b[3] - b[1]) / 2 * 1.15 + 16;
+			const e = new g.E({ scene });
+			const n = 72;
+			for (let i = 0; i < n; i++) {
+				const a0 = i / n * Math.PI * 2;
+				const a1 = (i + 1) / n * Math.PI * 2;
+				const x0 = cx + Math.cos(a0) * rx;
+				const y0 = cy + Math.sin(a0) * ry;
+				const x1 = cx + Math.cos(a1) * rx;
+				const y1 = cy + Math.sin(a1) * ry;
+				const len = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) + 3;
+				e.append(new g.FilledRect({
+					scene, cssColor: "#ff1a2a", width: len, height: 9, x: (x0 + x1) / 2, y: (y0 + y1) / 2,
+					anchorX: 0.5, anchorY: 0.5, angle: Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI
+				}));
+			}
+			layers[cur].append(e);
+			circle = e;
+		};
 		const timeUp = (): void => {
 			const loss = MAX_LOSS;
 			patches[cur].bad.show();
+			// 目玉の画像の範囲が広いと変化をかくしてしまうので、変化した切り抜きをいちばん上にする
+			const evSp = patches[cur][ev];
+			evSp.remove();
+			layers[cur].append(evSp);
+			markCircle();
 			shakeT = 0;
 			setText(bigL, "OH NO!!");
 			bigL.font = fBigR; bigL.invalidate();
