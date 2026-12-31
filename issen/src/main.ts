@@ -1,4 +1,5 @@
 import { GameMainParameterObject } from "./parameterObject";
+import { PINCH } from "./pinch";
 import { SCENE_BOXES } from "./scenes";
 
 // ======== ピンチをさがせ！ ========
@@ -289,7 +290,8 @@ export function main(param: GameMainParameterObject): void {
 			patches[cur].good.show();
 			setText(bigL, "GOOD!!");
 			bigL.font = fBigY; bigL.invalidate();
-			setText(subL, "見つけた！ ピンチを救った！");
+			setText(subL, PINCH[cur][EVENTS.indexOf(ev)] + "のを回避！");
+			markCircle();
 			se("slash"); se("good", 0.8);
 			endRound({ scene: cur, ms, kind: "good", loss });
 			setText(timeL, fmt(ms) + " 秒　-" + comma(loss) + " 点");
