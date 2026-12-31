@@ -4,17 +4,18 @@ import { SCENE_BOXES } from "./scenes";
 // ======== ピンチをさがせ！ ========
 // 各本のはじめにゴングが鳴り、「バシッ！」という音とともに写真のどこか1か所が変わる。
 // その瞬間から左上の持ち点がどんどん減っていく。変わったところをタップすると減点が止まる。
-// ちがう場所をタップしても反応しない。1秒で見つからないと、ブザーで時間切れ。
+// ちがう場所をタップしても反応しない。3秒で見つからないと、ブザーで時間切れ。
 const W = 1280;
 const H = 720;
-const ROUNDS = 3;
+const ROUNDS = 5;
 const INTRO_SEC = 6.5; // はじめの説明
-const READY_SEC = 1.6; // 「一本目」の表示(画面は暗い)
+const READY_SEC = 1.4; // 「一本目」の表示(画面は暗い)
 const FADE_SEC = 0.35; // 場面がうかび上がる時間(同時にゴング)
-const SHOW_SEC = 3.4; // 1本ごとの結果表示
-const LIMIT_SEC = 1.0; // これだけ見つけられないと時間切れ
+const SHOW_SEC = 3.0; // 1本ごとの結果表示
+const LIMIT_SEC = 3.0; // 変化してからこれだけ見つけられないと時間切れ
+const DRAIN_PER_SEC = 25000; // ゴングから1秒ごとに減る点
 const START_SCORE = 999999; // 持ち点。ここから減っていく
-const MAX_LOSS = 333333; // 時間切れのときに1本で減る点(3本とも時間切れで0点)
+const MAX_LOSS = 200000; // 時間切れのときに1本で減る点(5本とも時間切れで0点)
 const HIT_PAD = 36; // 変わった場所のまわりに足す、当たりの余白
 const TAP_LAG_MS = 50; // 画面がタッチを感じとるまでの遅れの分、タイムから引く
 const ENGINE_LAG_MS = 120; // ブラウザの時刻が使えないときに、エンジン経由のタップから引く遅れ
@@ -22,7 +23,7 @@ const SE_VOL = 0.9;
 const ZOOM = 1.35; // 変化した場所へのズームの倍率(少しだけ)
 const ZOOM_SEC = 0.6; // ズームにかける時間
 const BGM_VOL = 0.5;
-const ROUND_NAME = ["一本目", "二本目", "三本目"];
+const ROUND_NAME = ["一本目", "二本目", "三本目", "四本目", "五本目"];
 const SCENE_NAME: { [s: string]: string } = {
 	"01": "オフィス", "02": "裏庭のバーベキュー", "03": "ダイナー", "04": "結婚式", "05": "美術館", "06": "感謝祭のディナー"
 };
@@ -36,7 +37,7 @@ interface Rec { scene: string; ms: number; kind: string; loss: number; }
 
 export function main(param: GameMainParameterObject): void {
 	const rand = (): number => param.random.generate();
-	// 3本ぶんの場面を先に決めて、その画像だけを読みこむ(読みこみを軽くする)
+	// 5本ぶんの場面を先に決めて、その画像だけを読みこむ(読みこみを軽くする)
 	const pool = SCENES.slice();
 	const picks: string[] = [];
 	for (let i = 0; i < ROUNDS; i++) {
@@ -87,9 +88,6 @@ export function main(param: GameMainParameterObject): void {
 		// 場面の上にかける黒(フェードと、説明中の暗さ)
 		const shade = new g.FilledRect({ scene, cssColor: "#000000", width: W, height: H, opacity: 1 });
 		scene.append(shade);
-		// 「バシッ！」の瞬間の白い光
-		const flash = new g.FilledRect({ scene, cssColor: "#ffffff", width: W, height: H, opacity: 0 });
-		scene.append(flash);
 		// 文字の帯
 		const band = new g.FilledRect({ scene, cssColor: "#000000", width: W, height: 250, y: H - 250, opacity: 0 });
 		scene.append(band);
@@ -125,8 +123,8 @@ export function main(param: GameMainParameterObject): void {
 		const titleL = label(fBigY, 120, W / 2, 190, "ピンチをさがせ！");
 		const rule1 = label(fW, 40, W / 2, 360, "ゴングのあと「バシッ！」と、写真のどこかが変わる！");
 		const rule2 = label(fY, 40, W / 2, 430, "変わったところを、すばやくタップ！");
-		const rule3 = label(fG, 32, W / 2, 500, "見つけるまで、左上の点がどんどん減っていく");
-		const rule4 = label(fG, 32, W / 2, 555, "1秒で見つからないと、ブザーで時間切れ(-333,333点)");
+		const rule3 = label(fG, 32, W / 2, 500, "ゴングが鳴ったら、時間も点もどんどん減っていく");
+		const rule4 = label(fG, 32, W / 2, 555, "変わってから3秒で見つからないと、時間切れ(-200,000点)");
 		const introLs = [titleL, rule1, rule2, rule3, rule4];
 		// 結果の文字は画面の下にまとめる(主役の顔にかぶらないように)
 		const bigL = label(fBigW, 100, W / 2, H - 185, "");
@@ -145,6 +143,9 @@ export function main(param: GameMainParameterObject): void {
 		scene.append(scoreL);
 		const lossL = new g.Label({ scene, font: fBigR, fontSize: 40, text: "", x: 24, y: 116 });
 		scene.append(lossL);
+		// ゴングからの経過時間
+		const clockL = new g.Label({ scene, font: fTop, fontSize: 36, text: "", x: 24, y: 164 });
+		scene.append(clockL);
 		const resultEs: g.E[] = [];
 
 		// ======== 状態 ========
@@ -155,6 +156,7 @@ export function main(param: GameMainParameterObject): void {
 		let ev = "e01";
 		let bashAt = 0; // 場面が出てから「バシッ！」までの時間
 		let litAt = 0; // 変化が出た時刻(実際の時計)
+		let startAt = 0; // ゴングが鳴った時刻(ここから時間と減点が進む)
 		let score = START_SCORE; // 前の本までで確定した点
 		let shakeT = -1;
 		let zoomT = -1; // 変化した場所へのズーム
@@ -180,9 +182,15 @@ export function main(param: GameMainParameterObject): void {
 		};
 
 		const fmt = (ms: number): string => (ms / 1000).toFixed(3);
-		// かかった時間に比例して減る。1秒で 333,333 点
-		const lossOf = (ms: number): number => Math.min(MAX_LOSS, Math.max(0, Math.round(ms * MAX_LOSS / (LIMIT_SEC * 1000))));
-		const elapsedMs = (t: number): number => Math.max(0, t - litAt - TAP_LAG_MS);
+		// かかった時間に比例して減る。3秒で 200,000 点
+		const lossOf = (ms: number): number => Math.min(MAX_LOSS, Math.max(0, Math.round(ms * DRAIN_PER_SEC / 1000)));
+		const elapsedMs = (t: number): number => Math.max(0, t - startAt - TAP_LAG_MS);
+		const drain = (): void => {
+			const ms = Math.max(0, now() - startAt);
+			const loss = lossOf(ms);
+			showScore(score - loss, loss);
+			setText(clockL, (ms / 1000).toFixed(2) + " 秒");
+		};
 		const totalMs = (): number => recs.reduce((a, r) => a + r.ms, 0);
 		const hideAll = (s: string): void => {
 			Object.keys(patches[s]).forEach((k) => patches[s][k].hide());
@@ -228,6 +236,7 @@ export function main(param: GameMainParameterObject): void {
 			setOp(topBar, 0.45);
 			setText(hintL, "");
 			showScore(score, 0);
+			setText(clockL, "0.00 秒");
 			se("round", 0.8);
 		};
 		const startAppear = (): void => {
@@ -239,13 +248,13 @@ export function main(param: GameMainParameterObject): void {
 			bashAt = FADE_SEC + 2.0 + rand() * 2.5; // 場面が出てから2〜4.5秒後に変わる
 			setText(hintL, "変わったところを タップ！");
 			se("gong");
+			startAt = now();
 		};
 		const startLit = (): void => {
-			// 「バシッ！」と変わる。ここから点が減りはじめる
+			// 「バシッ！」と変わる
 			phase = "lit"; phaseT = 0;
 			litAt = now();
 			patches[cur][ev].show();
-			setOp(flash, 0.35);
 			se("bash");
 		};
 		// 場面を z 倍にして、変化した場所(zoomBox の中心)に寄せる。画面のはしに黒が出ないようにおさえる
@@ -266,13 +275,14 @@ export function main(param: GameMainParameterObject): void {
 			score = Math.max(0, score - r.loss);
 			finish();
 			showScore(score, r.loss);
+			setText(clockL, (r.ms / 1000).toFixed(2) + " 秒");
 			setText(hintL, "");
 			zoomBox = SCENE_BOXES[cur][ev];
 			zoomT = 0;
 			setOp(band, 0.45);
 		};
 		const found = (t: number): void => {
-			const ms = Math.min(LIMIT_SEC * 1000, Math.round(elapsedMs(t)));
+			const ms = Math.round(elapsedMs(t));
 			const loss = lossOf(ms);
 			// ピンチを救った: 変化が元にもどって、主役が親指を立てる
 			patches[cur][ev].hide();
@@ -323,7 +333,7 @@ export function main(param: GameMainParameterObject): void {
 			bigL.font = fBigR; bigL.invalidate();
 			setText(subL, "時間切れ… ここが変わっていました");
 			se("foul", 1.0);
-			endRound({ scene: cur, ms: LIMIT_SEC * 1000, kind: "miss", loss });
+			endRound({ scene: cur, ms: Math.round(now() - startAt), kind: "miss", loss });
 			setText(timeL, "-" + comma(loss) + " 点");
 		};
 
@@ -332,21 +342,21 @@ export function main(param: GameMainParameterObject): void {
 			layers[cur].show();
 			setOp(shade, 0.8); setOp(topBar, 0);
 			clearText();
-			setText(topL, ""); setText(hintL, ""); setText(scoreL, ""); setText(lossL, "");
+			setText(topL, ""); setText(hintL, ""); setText(scoreL, ""); setText(lossL, ""); setText(clockL, "");
 			se("result");
 			const add = (l: g.E): void => {
 				l.opacity = 0; l.modified(); resultEs.push(l);
 			};
 			add(label(fW, 56, W / 2, 70, "結果"));
 			recs.forEach((r, i) => {
-				add(label(r.kind === "good" ? fY : fG, 34, W / 2, 160 + i * 56,
+				add(label(r.kind === "good" ? fY : fG, 30, W / 2, 135 + i * 46,
 					ROUND_NAME[i] + "　" + SCENE_NAME[r.scene] + "　" + (r.kind === "good" ? fmt(r.ms) + " 秒" : "時間切れ") +
 					"　-" + comma(r.loss) + "点"));
 			});
-			add(label(fW, 44, W / 2, 375, "合計 " + fmt(totalMs()) + " 秒"));
-			add(label(fBigY, 100, W / 2, 480, comma(score) + " 点"));
-			add(label(fY, 52, W / 2, 600, "称号：" + rank()));
-			add(label(fG, 26, W / 2, 680, "999,999点から減点。見つけるまでの時間で減る。1秒で時間切れ"));
+			add(label(fW, 40, W / 2, 400, "合計 " + fmt(totalMs()) + " 秒"));
+			add(label(fBigY, 96, W / 2, 495, comma(score) + " 点"));
+			add(label(fY, 50, W / 2, 605, "称号：" + rank()));
+			add(label(fG, 26, W / 2, 680, "999,999点から減点。ゴングから見つけるまでの時間で減る"));
 			finish();
 		};
 
@@ -365,7 +375,6 @@ export function main(param: GameMainParameterObject): void {
 		// ======== 毎フレーム ========
 		scene.onUpdate.add(() => {
 			phaseT += dt;
-			if (flash.opacity > 0) setOp(flash, Math.max(0, flash.opacity - dt * 2.5));
 			// ゆれと、変化した場所へのズーム
 			if (shakeT >= 0 || zoomT >= 0) {
 				let a = 0;
@@ -397,13 +406,12 @@ export function main(param: GameMainParameterObject): void {
 				if (phaseT >= READY_SEC) startAppear();
 			} else if (phase === "appear") {
 				setOp(shade, Math.max(0, 1 - phaseT / FADE_SEC));
+				drain();
 				if (phaseT >= bashAt) startLit();
 			} else if (phase === "lit") {
-				// 見つけるまで、左上の点がリアルタイムで減っていく
-				const ms = elapsedMs(now());
-				const loss = lossOf(ms);
-				showScore(score - loss, loss);
-				if (ms >= LIMIT_SEC * 1000) timeUp();
+				// 見つけるまで、時間と点がリアルタイムで進む
+				drain();
+				if (now() - litAt >= LIMIT_SEC * 1000) timeUp();
 			} else if (phase === "show") {
 				if (phaseT >= SHOW_SEC) {
 					bigL.font = fBigW; bigL.invalidate();
