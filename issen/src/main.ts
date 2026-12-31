@@ -13,7 +13,7 @@ const READY_SEC = 1.4; // 「一本目」の表示(画面は暗い)
 const FADE_SEC = 0.35; // 場面がうかび上がる時間(同時にゴング)
 const SHOW_SEC = 3.0; // 1本ごとの結果表示
 const LIMIT_SEC = 3.0; // 変化してからこれだけ見つけられないと時間切れ
-const DRAIN_PER_SEC = 25000; // ゴングから1秒ごとに減る点
+const DRAIN_PER_SEC = 200000 / 3; // 変化してから1秒ごとに減る点(3秒で200,000点)
 const START_SCORE = 999999; // 持ち点。ここから減っていく
 const MAX_LOSS = 200000; // 時間切れのときに1本で減る点(5本とも時間切れで0点)
 const HIT_PAD = 36; // 変わった場所のまわりに足す、当たりの余白
@@ -123,7 +123,7 @@ export function main(param: GameMainParameterObject): void {
 		const titleL = label(fBigY, 120, W / 2, 190, "ピンチをさがせ！");
 		const rule1 = label(fW, 40, W / 2, 360, "ゴングのあと「バシッ！」と、写真のどこかが変わる！");
 		const rule2 = label(fY, 40, W / 2, 430, "変わったところを、すばやくタップ！");
-		const rule3 = label(fG, 32, W / 2, 500, "ゴングが鳴ったら、時間も点もどんどん減っていく");
+		const rule3 = label(fG, 32, W / 2, 500, "変わった瞬間から、時間が進んで点がどんどん減っていく");
 		const rule4 = label(fG, 32, W / 2, 555, "変わってから3秒で見つからないと、時間切れ(-200,000点)");
 		const introLs = [titleL, rule1, rule2, rule3, rule4];
 		// 結果の文字は画面の下にまとめる(主役の顔にかぶらないように)
@@ -156,7 +156,7 @@ export function main(param: GameMainParameterObject): void {
 		let ev = "e01";
 		let bashAt = 0; // 場面が出てから「バシッ！」までの時間
 		let litAt = 0; // 変化が出た時刻(実際の時計)
-		let startAt = 0; // ゴングが鳴った時刻(ここから時間と減点が進む)
+		let startAt = 0; // 変化が出た時刻(ここから時間と減点が進む)
 		let score = START_SCORE; // 前の本までで確定した点
 		let shakeT = -1;
 		let zoomT = -1; // 変化した場所へのズーム
@@ -248,12 +248,12 @@ export function main(param: GameMainParameterObject): void {
 			bashAt = FADE_SEC + 2.0 + rand() * 2.5; // 場面が出てから2〜4.5秒後に変わる
 			setText(hintL, "変わったところを タップ！");
 			se("gong");
-			startAt = now();
 		};
 		const startLit = (): void => {
 			// 「バシッ！」と変わる
 			phase = "lit"; phaseT = 0;
 			litAt = now();
+			startAt = litAt;
 			patches[cur][ev].show();
 			se("bash");
 		};
@@ -356,7 +356,7 @@ export function main(param: GameMainParameterObject): void {
 			add(label(fW, 40, W / 2, 400, "合計 " + fmt(totalMs()) + " 秒"));
 			add(label(fBigY, 96, W / 2, 495, comma(score) + " 点"));
 			add(label(fY, 50, W / 2, 605, "称号：" + rank()));
-			add(label(fG, 26, W / 2, 680, "999,999点から減点。ゴングから見つけるまでの時間で減る"));
+			add(label(fG, 26, W / 2, 680, "999,999点から減点。変わってから見つけるまでの時間で減る"));
 			finish();
 		};
 
@@ -406,7 +406,6 @@ export function main(param: GameMainParameterObject): void {
 				if (phaseT >= READY_SEC) startAppear();
 			} else if (phase === "appear") {
 				setOp(shade, Math.max(0, 1 - phaseT / FADE_SEC));
-				drain();
 				if (phaseT >= bashAt) startLit();
 			} else if (phase === "lit") {
 				// 見つけるまで、時間と点がリアルタイムで進む
