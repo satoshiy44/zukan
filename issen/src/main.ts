@@ -14,9 +14,10 @@ const READY_SEC = 1.4; // 「一本目」の表示(画面は暗い)
 const FADE_SEC = 0.35; // 場面がうかび上がる時間(同時にゴング)
 const SHOW_SEC = 3.0; // 1本ごとの結果表示
 const LIMIT_SEC = 3.0; // 変化してからこれだけ見つけられないと時間切れ
-const DRAIN_PER_SEC = 200000 / 3; // 変化してから1秒ごとに減る点(3秒で200,000点)
+const FAST_LOSS = 200000; // 変化してから最初の1秒で減る点(大きめ)
+const SLOW_PER_SEC = 25000; // そのあと1秒ごとに減る点(ゆっくりめ)
 const START_SCORE = 999999; // 持ち点。ここから減っていく
-const MAX_LOSS = 200000; // 時間切れのときに1本で減る点(5本とも時間切れで0点)
+const MAX_LOSS = 250000; // 時間切れ(3秒)のときに1本で減る点
 const HIT_PAD = 36; // 変わった場所のまわりに足す、当たりの余白
 const TAP_LAG_MS = 50; // 画面がタッチを感じとるまでの遅れの分、タイムから引く
 const ENGINE_LAG_MS = 120; // ブラウザの時刻が使えないときに、エンジン経由のタップから引く遅れ
@@ -125,7 +126,7 @@ export function main(param: GameMainParameterObject): void {
 		const rule1 = label(fW, 40, W / 2, 360, "ゴングのあと「バシッ！」と、写真のどこかが変わる！");
 		const rule2 = label(fY, 40, W / 2, 430, "変わったところを、すばやくタップ！");
 		const rule3 = label(fG, 32, W / 2, 500, "変わった瞬間から、時間が進んで点がどんどん減っていく");
-		const rule4 = label(fG, 32, W / 2, 555, "変わってから3秒で見つからないと、時間切れ(-200,000点)");
+		const rule4 = label(fG, 32, W / 2, 555, "変わってから3秒で見つからないと、時間切れ(-250,000点)");
 		const introLs = [titleL, rule1, rule2, rule3, rule4];
 		// 結果の文字は画面の下にまとめる(主役の顔にかぶらないように)
 		const bigL = label(fBigW, 100, W / 2, H - 185, "");
@@ -183,8 +184,11 @@ export function main(param: GameMainParameterObject): void {
 		};
 
 		const fmt = (ms: number): string => (ms / 1000).toFixed(3);
-		// かかった時間に比例して減る。3秒で 200,000 点
-		const lossOf = (ms: number): number => Math.min(MAX_LOSS, Math.max(0, Math.round(ms * DRAIN_PER_SEC / 1000)));
+		// 最初の1秒で 200,000 点、そのあとはゆっくり(3秒で 250,000 点)
+		const lossOf = (ms: number): number => {
+			const v = ms <= 1000 ? ms * FAST_LOSS / 1000 : FAST_LOSS + (ms - 1000) * SLOW_PER_SEC / 1000;
+			return Math.min(MAX_LOSS, Math.max(0, Math.round(v)));
+		};
 		const elapsedMs = (t: number): number => Math.max(0, t - startAt - TAP_LAG_MS);
 		const drain = (): void => {
 			const ms = Math.max(0, now() - startAt);
