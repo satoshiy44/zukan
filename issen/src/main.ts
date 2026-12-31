@@ -292,7 +292,9 @@ export function main(param: GameMainParameterObject): void {
 			// ピンチを救った: 変化が元にもどって、主役が親指を立てる
 			patches[cur][ev].hide();
 			patches[cur].good.show();
-			setText(bigL, "GOOD!!");
+			// はやさで呼び方が変わる
+			const grade = ms <= 300 ? "MAGNIFICENT!!" : ms <= 400 ? "EXCELLENT!!" : ms <= 500 ? "GREAT!!" : ms <= 1000 ? "GOOD!!" : "OK!";
+			setText(bigL, grade);
 			bigL.font = fBigY; bigL.invalidate();
 			setText(subL, PINCH[cur][EVENTS.indexOf(ev)] + "のを回避！");
 			markCircle();
