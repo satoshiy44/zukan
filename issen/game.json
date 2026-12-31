@@ -708,6 +708,11 @@
 					".ogg"
 				]
 			}
+		},
+		"pinch": {
+			"type": "script",
+			"path": "script/pinch.js",
+			"global": true
 		}
 	},
 	"environment": {
