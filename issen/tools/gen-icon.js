@@ -1,4 +1,4 @@
-// gen-icon.py が作った写真に、太い「神速反射！」をのせて icon.png にする
+// gen-icon.py が作った写真に、太い「神速で 反射せよ」をのせて icon.png にする
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -14,8 +14,8 @@ const path = require("path");
 			x.lineWidth = 18; x.strokeStyle = "#2a0a00"; x.strokeText(s, 160, y);
 			x.fillStyle = fill; x.fillText(s, 160, y);
 		};
-		t("神速", 118, 68, "#ffe040");
-		t("反射！", 104, 258, "#ff4050");
+		t("神速で", 96, 58, "#ffe040");
+		t("反射せよ", 76, 270, "#ff4050");
 		return c.toDataURL("image/png");
 	}, base);
 	fs.writeFileSync(path.join(__dirname, "..", "icon.png"), Buffer.from(url.split(",")[1], "base64"));
