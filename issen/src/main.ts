@@ -2,7 +2,7 @@ import { GameMainParameterObject } from "./parameterObject";
 import { PINCH } from "./pinch";
 import { SCENE_BOXES } from "./scenes";
 
-// ======== ピンチをさがせ！ ========
+// ======== 反射でピンチを救え！ ========
 // 各本のはじめにゴングが鳴り、「バシッ！」という音とともに写真のどこか1か所が変わる。
 // その瞬間から左上の持ち点がどんどん減っていく。変わったところをタップすると減点が止まる。
 // ちがう場所をタップしても反応しない。3秒で見つからないと、ブザーで時間切れ。
@@ -122,7 +122,7 @@ export function main(param: GameMainParameterObject): void {
 				e.opacity = o; e.modified();
 			}
 		};
-		const titleL = label(fBigY, 120, W / 2, 190, "ピンチをさがせ！");
+		const titleL = label(fBigY, 108, W / 2, 200, "反射でピンチを救え！");
 		const rule1 = label(fW, 40, W / 2, 360, "ゴングのあと「バシッ！」と、写真のどこかが変わる！");
 		const rule2 = label(fY, 40, W / 2, 430, "変わったところを、すばやくタップ！");
 		const rule3 = label(fG, 32, W / 2, 500, "変わった瞬間から、時間が進んで点がどんどん減っていく");
