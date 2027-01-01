@@ -14,7 +14,7 @@
 ## 作り直し
 - 画像: `python3 tools/build-images.py`(Muse で作った画像から切り抜きと `src/scenes.ts` を作る)。プロンプトは `画像プロンプト_Muse.md`
 - 音: `python3 tools/gen-audio.py`。素材を足したら `npx akashic scan asset` のあと、game.json の bgm に `"systemId": "music"` と `"loop": true`
-- アイコン: `python3 tools/gen-icon.py /tmp/icon_base.png` のあと `node tools/gen-icon.js /tmp/icon_base.png tools/fonts/ReggaeOne-Regular.ttf`
+- アイコン: `python3 tools/gen-icon.py /tmp/icon_base.png` のあと `node tools/gen-icon.js /tmp/icon_base.png tools/fonts/ReggaeOne-Regular.ttf`、最後に `python3 tools/shrink-icon.py`(投稿用 icon.jpg。100KB未満・320x320 を確かめる)
 - 紹介画像: `python3 tools/gen-promo.py tools/fonts/ReggaeOne-Regular.ttf`(ゲーム画面は tools/promo-shot/)
 - 書体 Reggae One は SIL Open Font License(tools/fonts/OFL.txt)
 - 投稿用 zip: `npx akashic export zip -o ../dist/shinsoku-hansha.zip --nicolive -f`
